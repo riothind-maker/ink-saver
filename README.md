@@ -6,14 +6,20 @@ You need a personal access key to use it. Keys change every two weeks: ask Rio f
 
 ## Download for Mac
 
-**[Download Ink Saver for Mac](https://github.com/riothind-maker/ink-saver/raw/main/download/Ink-Saver-for-Mac.tar.xz)** (Apple Silicon Macs: M1 or newer, about 80 MB)
+For Apple Silicon Macs (M1 or newer). Installing takes one step and about a minute.
 
-1. Double-click the downloaded file (**Ink-Saver-for-Mac.tar.xz**) to unpack it, then drag **Ink Saver** into your **Applications** folder.
-2. Open it. macOS will say it can't verify the app: click **Done**.
-3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**, then confirm with your Mac password. You only do this once.
-4. Enter your key. The first time you save a PDF, click **Allow** when macOS asks about the Downloads folder.
+1. Open **Terminal**: press ⌘Space, type **Terminal**, press Return.
+2. Copy this whole line, paste it into Terminal and press Return:
 
-Ink Saver updates itself: when a new version is ready it tells you, and **Restart now** switches to it. Your key and stored scripts stay as they are.
+```
+pkill -f "Ink Saver.app"; cd /tmp && curl -fL -o InkSaver.tar.xz https://github.com/riothind-maker/ink-saver/raw/main/download/Ink-Saver-for-Mac.tar.xz && tar -xJf InkSaver.tar.xz && rm -f InkSaver.tar.xz && rm -rf "/Applications/Ink Saver.app" && mv "Ink Saver.app" /Applications/ && codesign --force --deep --sign - "/Applications/Ink Saver.app" && open "/Applications/Ink Saver.app"
+```
+
+3. Ink Saver opens. Enter your key (ask Rio). The first time you save a PDF, click **Allow** when macOS asks about the Downloads folder.
+
+The line downloads Ink Saver (about 80 MB) into your Applications folder, signs it for your Mac with Apple's own signing tool, and opens it. Use this line rather than downloading the file in a web browser: macOS blocks apps downloaded that way until you jump through several security steps.
+
+Ink Saver updates itself after that: when a new version is ready it tells you, and **Restart now** switches to it. Your key and stored scripts stay as they are. If you ever need to reinstall, run the same line again.
 
 Prefer not to install anything? Use the [online version](https://claude.ai/artifact/KZJFPuGVwSRNdWkRjmLdid).
 

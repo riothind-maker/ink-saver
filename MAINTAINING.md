@@ -24,6 +24,10 @@ Notes for whoever updates Ink Saver next (usually Claude, from Rio's chat).
 
 `minShell` is the oldest Mac app shell the update works with (currently 2). Only raise it when `src/desktop/main.js` or `preload.js` change; then build a new Mac app (`make_shell.py`, `assemble_mac.py`, ad-hoc sign, `tar | xz -9`) and replace `download/Ink-Saver-for-Mac.tar.xz`. Older apps will show a **Download** prompt.
 
+## Mac install: why it's a Terminal line
+
+Signatures made on Linux with `rcodesign` are accepted by `codesign --verify` but macOS 26 never starts the app (it hangs at `_dyld_start`). Re-signing on the Mac with Apple's `codesign --force --deep --sign -` fixes it, so the install line does that. Downloading with `curl` also avoids the quarantine flag, so there is no Gatekeeper dialog. A double-click install with no Terminal needs an Apple Developer ID and notarization.
+
 ## Keys
 
 Keys change every 14 days from Monday 7 December 2026 (UTC), 78 fortnights ahead. There are 40 slots: Rio, Paul, Ruby and spares the owner can name from the app. Adding names everywhere at once means updating the vault in `keys_table.json` (`keys.py build`) and shipping an update.
