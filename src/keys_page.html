@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ink Saver keys</title>
+<meta name="claude:search" content="A private list of personal access keys for the Ink Saver printing tool. It shows each person's key for the current fortnight and the next one, with copy buttons and a ready-made message to send. Keys change every two weeks. Also known as a licence key or access code list.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+/* VOICE: a key cabinet — quiet, exact, private.
+   IDEA: the page behaves like a key tag board: one tag per person with this fortnight's key on it.
+   PICTURE: the current fortnight as a large date band, then key tags.
+   COLOUR and TYPE: white and black with process magenta for the "private" marker; Archivo + monospace keys.
+   LAYOUT: one column up to 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111214);--ink:light-dark(#111,#eeeeec);--mute:light-dark(#5d5d62,#a3a3a8);--line:light-dark(#d9d9dc,#34353a);--panel:light-dark(#f4f4f5,#1b1c20);--mag:light-dark(#d1006f,#ff4fa3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:900px;margin:0 auto;padding:clamp(24px,4vw,52px) max(5vw,16px) 64px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0;font-weight:800}
+h2{font-size:22px;margin:0 0 10px}
+button{font:inherit;min-height:44px;border-radius:10px;cursor:pointer}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.priv{display:inline-block;margin:12px 0 0;padding:6px 12px;border-radius:999px;background:light-dark(#fde6f1,#3a1527);color:var(--mag);font-weight:600;font-size:14px}
+.lead{color:var(--mute);max-width:62ch;margin:10px 0 0}
+.band{margin:26px 0 22px;padding:20px 22px;border-radius:16px;background:var(--ink);color:var(--bg);display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between}
+.band b{font-size:clamp(22px,3.4vw,30px);font-weight:800}
+.band span{opacity:.8}
+.tags{display:grid;gap:16px}
+.tag{border:1px solid var(--line);border-radius:16px;padding:18px 20px;display:grid;gap:12px}
+.tag h3{margin:0;font-size:20px}
+.krow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.key{font:700 clamp(22px,4vw,30px)/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;white-space:nowrap}
+.copy{background:var(--ink);color:var(--bg);border:0;padding:0 18px;font-weight:600}
+.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:0 14px}
+.next{color:var(--mute);font-size:15px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.next code{font:600 16px ui-monospace,Menlo,Consolas,monospace;color:var(--ink);letter-spacing:.05em}
+.note{margin-top:30px;padding:18px 20px;border-radius:14px;background:var(--panel)}
+.note p{margin:6px 0}
+.note q{font-weight:600}
+.done{color:var(--mag);font-size:14px;min-width:4em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ink Saver keys</h1>
+  <span class="priv">Private: only you can see this page. Don’t share it.</span>
+  <p class="lead">Each person has their own key for <a href="https://claude.ai/artifact/KZJFPuGVwSRNdWkRjmLdid">Ink Saver</a>. Keys change every two weeks, on Monday. Send each person their new key when it changes; anyone you stop sending keys to loses access at the next change.</p>
+
+  <div class="band"><b id="range"></b><span id="changes"></span></div>
+
+  <section class="tags" id="tags" aria-label="Keys"></section>
+
+  <div class="note">
+    <h2>Your master password</h2>
+    <p>Use it with <b>Owner login</b> in Ink Saver to see everyone’s keys and add or remove people.</p>
+    <p class="krow"><span class="key" id="pw" style="font-size:18px;letter-spacing:.02em">••••••••••••</span><button class="ghost" type="button" id="pwshow">Show</button><button class="ghost" type="button" id="pwcopy">Copy</button><span class="done" id="pwdone"></span></p>
+  </div>
+  <div class="note">
+    <h2>Adding or removing someone</h2>
+    <p>Log in as the owner in Ink Saver and use <b>Add person</b> or <b>Remove</b>. People you add in the app are remembered on that device. To add someone everywhere at once, ask Claude, for example <q>Add an Ink Saver key for Sam</q>.</p>
+  </div>
+</div>
+
+<script type="application/json" id="data">/*PRIV*/</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const DAY = 864e5;
+const anchor = Date.UTC(...D.anchor.split('-').map((x, i) => (i === 1 ? +x - 1 : +x)));
+const p = Math.floor((Date.now() - anchor) / (D.days * DAY));
+const day = (ms) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const start = anchor + p * D.days * DAY, end = start + (D.days - 1) * DAY, nextStart = start + D.days * DAY;
+const fmt = (k) => k.slice(0, 4) + '-' + k.slice(4, 8) + '-' + k.slice(8);
+const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
+const APP = 'https://claude.ai/artifact/KZJFPuGVwSRNdWkRjmLdid';
+
+document.getElementById('range').textContent = day(start) + ' – ' + day(end);
+document.getElementById('changes').textContent = 'Next keys from ' + day(nextStart);
+
+async function copy(text, btn, done) {
+  try { await navigator.clipboard.writeText(text); done.textContent = 'Copied'; }
+  catch (e) { done.textContent = 'Select and copy'; }
+  setTimeout(() => { done.textContent = ''; }, 2500);
+}
+
+const pwEl = document.getElementById('pw');
+document.getElementById('pwshow').addEventListener('click', (e) => { const on = pwEl.textContent === D.master; pwEl.textContent = on ? '••••••••••••' : D.master; e.target.textContent = on ? 'Show' : 'Hide'; });
+document.getElementById('pwcopy').addEventListener('click', () => copy(D.master, null, document.getElementById('pwdone')));
+const tags = document.getElementById('tags');
+for (const person of D.people) {
+  if (!person.name) continue; // spare slots, handed out from the app
+  const cur = person.keys[p], nxt = person.keys[p + 1];
+  const tag = el('article', 'tag');
+  tag.append(el('h3', null, person.name));
+  if (!cur) { tag.append(el('p', null, 'This key list has run out. Ask Claude to extend Ink Saver’s keys.')); tags.append(tag); continue; }
+  const row = el('div', 'krow');
+  const key = el('span', 'key', fmt(cur));
+  const b1 = el('button', 'copy', 'Copy key'); b1.type = 'button';
+  const b2 = el('button', 'ghost', 'Copy message'); b2.type = 'button';
+  const done = el('span', 'done');
+  b1.addEventListener('click', () => copy(fmt(cur), b1, done));
+  b2.addEventListener('click', () => copy('Your Ink Saver key until ' + day(end) + ': ' + fmt(cur) + '\nOpen Ink Saver here: ' + APP, b2, done));
+  row.append(key, b1, b2, done);
+  tag.append(row);
+  if (nxt) {
+    const n = el('div', 'next');
+    n.append(el('span', null, 'Next key, from ' + day(nextStart) + ':'), el('code', null, fmt(nxt)));
+    const done2 = el('span', 'done');
+    const b3 = el('button', 'ghost', 'Copy'); b3.type = 'button';
+    b3.addEventListener('click', () => copy(fmt(nxt), b3, done2));
+    n.append(b3, done2);
+    tag.append(n);
+  }
+  tags.append(tag);
+}
+}
+</script>
+</body>
+</html>

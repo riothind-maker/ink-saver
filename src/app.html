@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ink Saver</title>
+<meta name="claude:search" content="Ink Saver is a PDF tool that gets documents ready for cheap printing: it turns every bit of coloured text black and removes pictures and coloured backgrounds, while the text keeps its exact position, font and size. Drop in one or more PDFs, compare before and after page by page, then download the printer-friendly copy. It opens with a personal access key that changes every two weeks, and keeps each person’s uploaded scripts encrypted on their device for 14 days. Also known as a printer-friendly PDF converter, toner saver or colour remover.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap">
+<style>
+/* VOICE: a calm, exact print-room utility — black ink on white paper.
+   IDEA: a printer's paper tray and proof sheet: drop a job in, get a proof back.
+   PICTURE: the tray itself (drop zone) with C, M, Y dots collapsing into one black dot; then before/after proofs.
+   COLOUR and TYPE: paper white, ink black, process magenta as the single accent; Archivo 800 + Archivo.
+   LAYOUT: one column up to 1100px — title, tray, settings, then one proof card per file. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--ink:light-dark(#111111,#eeeeec);--mute:light-dark(#5d5d62,#a3a3a8);--line:light-dark(#d9d9dc,#34353a);--panel:light-dark(#f4f4f5,#1b1c20);--mag:light-dark(#d1006f,#ff4fa3);--cy:#00a0e3;--ye:#f5d800;--ok:light-dark(#0b7a3b,#4cd187)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(24px,4vw,56px) max(5vw,16px) 64px}
+h1,h2{font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+button,input{font:inherit}
+button{min-height:44px;border-radius:10px;cursor:pointer}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:22px}
+.head h1{font-size:clamp(34px,5vw,50px)}
+.head p{margin:8px 0 0;max-width:62ch;color:var(--mute)}
+.install{display:none;background:none;border:1px solid var(--line);color:var(--ink);padding:0 16px}
+</style>
+<header class="head">
+  <div>
+    <h1>Ink Saver</h1>
+    <p>Turns coloured text black and removes pictures and coloured backgrounds from a PDF, so the printer only uses black ink. Text stays exactly where it was, in the same font and size. Your files never leave this device.</p>
+  </div>
+  <button class="install" id="install" type="button">Install as an app</button>
+</header>
+
+<style>
+.upd{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:0 0 20px;padding:14px 18px;border-radius:14px;background:var(--ink);color:var(--bg)}
+.upd p{margin:0}
+.upd small{display:block;opacity:.8;font-size:14px}
+.upd button{background:var(--bg);color:var(--ink);border:0;padding:0 18px;font-weight:600}
+.ver{color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+</style>
+<div class="upd" id="upd" hidden role="status"><p><b id="updtitle"></b><small id="updnotes"></small></p><button type="button" id="updbtn"></button></div>
+
+<style>
+.lock{max-width:560px;padding:clamp(22px,4vw,36px);border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.lock h2{font-size:clamp(24px,3vw,30px)}
+.lock p{margin:8px 0 18px;color:var(--mute)}
+.keyrow{display:flex;flex-wrap:wrap;gap:10px}
+.keyrow input{flex:1 1 220px;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 20px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+.keyrow button{background:var(--ink);color:var(--bg);border:0;padding:0 22px;font-weight:600}
+.lockmsg{min-height:1.5em;margin:10px 0 0;font-size:15px;color:var(--mag)}
+.lock small{display:block;margin-top:12px;color:var(--mute);font-size:14px}
+.unlocked{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:-6px 0 18px;font-size:15px;color:var(--mute)}
+.unlocked b{color:var(--ok);font-weight:600}
+.linkbtn{background:none;border:0;color:var(--ink);text-decoration:underline;padding:0 6px;min-height:44px;font-size:15px}
+</style>
+<section class="lock" id="lock" aria-labelledby="lockh" hidden>
+  <h2 id="lockh">Enter your access key</h2>
+  <p>Ink Saver needs a personal key. Keys change every two weeks: ask Rio for your current one.</p>
+  <form class="keyrow" id="keyform" autocomplete="off">
+    <label for="keyin" class="sr" style="position:absolute;left:-9999px">Access key</label>
+    <input id="keyin" inputmode="text" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="20" autocapitalize="characters">
+    <button type="submit" id="keybtn">Unlock</button>
+  </form>
+  <p class="lockmsg" id="lockmsg" role="alert"></p>
+  <button class="linkbtn" type="button" id="ownerlink" style="padding:0">Owner login</button>
+  <form id="ownerform" hidden autocomplete="off" style="margin-top:8px">
+    <label for="ownerpw" style="display:block;font-weight:600;margin-bottom:6px">Master password</label>
+    <div class="keyrow">
+      <input id="ownerpw" type="password" spellcheck="false" style="font:16px/1 inherit;letter-spacing:0;text-transform:none">
+      <button type="submit" id="ownerbtn">Log in</button>
+    </div>
+    <label class="opt" style="margin-top:8px"><input type="checkbox" id="ownerstay"><span>Stay logged in on this device<small>Only tick this on your own computer.</small></span></label>
+    <p class="lockmsg" id="ownermsg" role="alert"></p>
+  </form>
+</section>
+
+<div id="appbody" hidden>
+<div class="unlocked"><span><b id="whoami">Unlocked</b> until <span id="until"></span>.</span><button class="linkbtn" type="button" id="lockbtn">Lock</button></div>
+
+<style>
+.owner{margin:0 0 26px;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.ohead{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;justify-content:space-between;padding:16px 20px;background:var(--ink);color:var(--bg)}
+.ohead h2{font-size:22px}
+.ohead span{opacity:.8;font-size:15px}
+.olist{display:grid;gap:0}
+.person{display:grid;gap:8px;padding:16px 20px;border-top:1px solid var(--line)}
+.person:first-child{border-top:0}
+.prow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.pname{font-weight:700;font-size:17px;min-width:6em}
+.pkey{font:700 clamp(19px,3vw,24px)/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;white-space:nowrap}
+.person button{background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:0 14px;white-space:nowrap}
+.person button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.person button.sure{border-color:var(--mag);color:var(--mag)}
+.pnext{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.pnext code{font:600 15px ui-monospace,Menlo,Consolas,monospace;color:var(--ink);letter-spacing:.05em}
+.copied{color:var(--mag);font-size:14px}
+.oadd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:16px 20px;border-top:1px solid var(--line);background:var(--panel)}
+.oadd input{flex:1 1 200px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:16px inherit}
+.oadd button{background:var(--ink);color:var(--bg);border:0;padding:0 18px;font-weight:600}
+.onote{padding:0 20px 16px;background:var(--panel);margin:0;color:var(--mute);font-size:14px}
+</style>
+<section class="owner" id="owner" hidden aria-labelledby="ownerh">
+  <div class="ohead"><h2 id="ownerh">Everyone’s keys</h2><span id="orange"></span></div>
+  <div class="olist" id="olist"></div>
+  <form class="oadd" id="oadd" autocomplete="off">
+    <label for="oname" style="position:absolute;left:-9999px">Name</label>
+    <input id="oname" placeholder="Add a person, e.g. Sam" maxlength="40">
+    <button type="submit">Add person</button>
+  </form>
+  <p class="onote" id="onote">Only you see this. People ask you for their key; new keys are made automatically every second Monday.</p>
+</section>
+
+<style>
+.tray{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center;padding:clamp(22px,4vw,40px);border:2px dashed var(--line);border-radius:18px;background:var(--panel);cursor:pointer;transition:border-color .15s,background .15s}
+.tray:hover,.tray.over{border-color:var(--ink)}
+.tray.over{background:light-dark(#fdf0f6,#2a1621)}
+.tray svg{width:clamp(120px,16vw,170px);height:auto;display:block}
+.tray h2{font-size:clamp(24px,3vw,32px)}
+.tray p{margin:8px 0 16px;color:var(--mute)}
+.pick{background:var(--ink);color:var(--bg);border:0;padding:0 22px;font-weight:600}
+.tray input{position:absolute;width:1px;height:1px;opacity:0}
+.dot{transition:transform .5s cubic-bezier(.5,0,.2,1)}
+.tray:hover .c{transform:translate(28px,22px)}.tray:hover .m{transform:translate(-28px,22px)}.tray:hover .y{transform:translate(0,-26px)}
+@media(max-width:600px){.tray{grid-template-columns:1fr;justify-items:center;text-align:center}}
+</style>
+<label class="tray" id="tray" for="file">
+  <svg viewBox="0 0 170 150" aria-hidden="true">
+    <rect x="18" y="104" width="134" height="30" rx="6" fill="none" stroke="currentColor" stroke-width="3"/>
+    <path d="M38 104 V24 H132 V104" fill="var(--bg)" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+    <g style="mix-blend-mode:multiply">
+      <circle class="dot c" cx="57" cy="52" r="20" fill="var(--cy)" opacity=".85"/>
+      <circle class="dot m" cx="113" cy="52" r="20" fill="var(--mag)" opacity=".85"/>
+      <circle class="dot y" cx="85" cy="96" r="20" fill="var(--ye)" opacity=".85"/>
+    </g>
+    <circle cx="85" cy="70" r="11" fill="currentColor"/>
+  </svg>
+  <div>
+    <h2>Drop your PDFs here</h2>
+    <p>Or choose them from your computer. You can add several at once.</p>
+    <span class="pick" style="display:inline-flex;align-items:center;min-height:44px;border-radius:10px">Choose PDFs</span>
+  </div>
+  <input id="file" type="file" accept="application/pdf,.pdf" multiple>
+</label>
+
+<style>
+.opts{display:flex;flex-wrap:wrap;gap:10px 28px;margin:22px 0 8px;padding:0;border:0}
+.opts legend{font-weight:600;margin-bottom:8px;padding:0}
+.opt{display:flex;gap:10px;align-items:flex-start;min-height:44px;cursor:pointer;max-width:420px}
+.opt input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--ink);flex:none}
+.opt small{display:block;color:var(--mute);font-size:14px}
+.opt.sub{margin-left:30px}.opt.dim{opacity:.45}
+details.more{margin-top:4px;color:var(--mute);font-size:15px}
+details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+</style>
+<fieldset class="opts">
+  <legend>Coloured text is always turned black. Also:</legend>
+  <div>
+    <label class="opt"><input type="checkbox" id="optImg" checked><span>Remove pictures<small>Photos and other images.</small></span></label>
+    <label class="opt sub"><input type="checkbox" id="optGfx" checked><span>Keep lettering and logos that are pictures, in black<small>For titles or logos saved as images, so they don’t disappear.</small></span></label>
+  </div>
+  <label class="opt"><input type="checkbox" id="optBg" checked><span>Remove coloured backgrounds and boxes<small>Thin lines, table borders and vector logos stay, in black.</small></span></label>
+</fieldset>
+<details class="more">
+  <summary>More settings</summary>
+  <label class="opt"><input type="checkbox" id="optHidden" checked><span>Drop text the original hid behind a box or picture<small>Without this, leftover copies hidden in the original can show up once the box is gone.</small></span></label>
+</details>
+
+<style>
+.stored{margin-top:26px;border-top:1px solid var(--line);padding-top:20px}
+.stored h2{font-size:22px}
+.stored>p{margin:6px 0 12px;color:var(--mute);font-size:15px}
+.slist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.slist li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:12px}
+.slist .nm{font-weight:600;overflow-wrap:anywhere}
+.slist .meta{display:block;font-size:14px;color:var(--mute);font-weight:400}
+.slist .acts{display:flex;gap:8px}
+.slist button{background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:0 14px;white-space:nowrap}
+.slist button.sure{border-color:var(--mag);color:var(--mag)}
+.sempty{color:var(--mute);font-size:15px}
+</style>
+<section class="stored" aria-labelledby="storedh">
+  <h2 id="storedh">Your stored scripts</h2>
+  <p id="storednote">Scripts you add are kept here for 14 days, then deleted automatically. They’re locked to your key and stay on this device.</p>
+  <ul class="slist" id="slist"></ul>
+</section>
+
+<style>
+.jobs{display:grid;gap:22px;margin-top:26px}
+.job{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.jobhead{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line)}
+.jobhead h3{margin:0;font-size:18px;overflow-wrap:anywhere}
+.stat{color:var(--mute);font-size:15px;margin-top:2px}
+.warn{color:var(--mag);font-size:15px;margin-top:4px}
+.dl{background:var(--ink);color:var(--bg);border:0;padding:0 20px;font-weight:600;white-space:nowrap}
+.dl:disabled{opacity:.4;cursor:default}
+.jbtns{display:flex;flex-wrap:wrap;gap:10px}.ghostdl{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.proof{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding:18px;background:var(--panel)}
+.proof figure{margin:0}
+.proof figcaption{font-size:14px;font-weight:600;margin-bottom:6px;color:var(--mute)}
+.sheet{position:relative;background:#fff;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 6px 18px rgba(0,0,0,.08);min-height:120px;display:grid;place-items:center}
+.sheet canvas{width:100%;height:auto;display:block;border-radius:4px}
+.sheet .wait{position:absolute;color:#777;font-size:14px}
+.pager{display:flex;gap:10px;align-items:center;justify-content:center;padding:0 18px 16px;background:var(--panel)}
+.pager button{background:var(--bg);color:var(--ink);border:1px solid var(--line);width:44px}
+.pager span{min-width:7em;text-align:center;font-size:15px;white-space:nowrap}
+.bar{height:4px;background:var(--line)}.bar i{display:block;height:100%;width:0;background:var(--mag);transition:width .2s}
+.msg{padding:14px 18px;font-size:15px}
+.err{color:var(--mag)}
+@media(max-width:600px){.proof{grid-template-columns:1fr}.jbtns,.jobhead .dl{width:100%}.jbtns .dl{flex:1}}
+.foot{margin-top:34px;color:var(--mute);font-size:14px;max-width:70ch}
+</style>
+<section class="jobs" id="jobs" aria-live="polite"></section>
+<p class="foot">Tip: for the surest saving, also pick “Black and white” or “Greyscale” in your printer’s print settings. Scanned documents (photos of pages) are pictures throughout, so untick “Remove pictures” for those.</p>
+</div>
+<p class="ver" id="ver"></p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script type="application/json" id="ink-keys">/*KEYS*/</script>
+<script>
+/*ENGINE*/
+</script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const jobsEl = $('jobs');
+const engine = InkSaver.makeEngine(PDFLib);
+const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let pdfjsReady = false;
+let pdfWorker = null; // one shared worker, kept alive for the life of the page
+function setupPdfjs() {
+  if (pdfjsReady || !window.pdfjsLib) return;
+  pdfjsReady = true;
+  // the standalone (downloaded) copy carries the worker inside the file
+  const inlineWorker = document.getElementById('pdfworker');
+  const workerUrl = inlineWorker ? URL.createObjectURL(new Blob([inlineWorker.textContent], { type: 'text/javascript' })) : null;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl || PDFJS_WORKER;
+  try {
+    const blob = inlineWorker ? new Blob([inlineWorker.textContent], { type: 'text/javascript' }) : new Blob(['importScripts(' + JSON.stringify(PDFJS_WORKER) + ');'], { type: 'text/javascript' });
+    pdfWorker = new pdfjsLib.PDFWorker({ port: new Worker(URL.createObjectURL(blob)) });
+  } catch (e) { pdfWorker = null; }
+}
+const loadDoc = (data) => pdfjsLib.getDocument(Object.assign({ data, isEvalSupported: false }, pdfWorker ? { worker: pdfWorker } : {})).promise;
+
+let downloads = null;
+const jobs = [];
+async function decodeJpeg(bytes) {
+  try {
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+    const cv = document.createElement('canvas');
+    cv.width = bmp.width; cv.height = bmp.height;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(bmp, 0, 0);
+    const d = cx.getImageData(0, 0, bmp.width, bmp.height);
+    if (bmp.close) bmp.close();
+    return { width: d.width, height: d.height, data: d.data };
+  } catch (e) { return null; }
+}
+const opts = () => ({ removeImages: $('optImg').checked, keepGraphics: $('optGfx').checked, removeBackgrounds: $('optBg').checked, dropHiddenText: $('optHidden').checked, decodeJpeg });
+const syncSub = () => { $('optGfx').disabled = !$('optImg').checked; $('optGfx').closest('.opt').classList.toggle('dim', !$('optImg').checked); };
+
+const fmtSize = (n) => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+function outName(name) {
+  const base = name.replace(/\.pdf$/i, '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() || 'document';
+  return base + ' - ink saver.pdf';
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function startJob(name, bytes) {
+  setupPdfjs();
+  const job = { name, page: 1, run: 0, orig: bytes };
+  buildCard(job);
+  jobs.unshift(job);
+  jobsEl.prepend(job.card);
+  runJob(job);
+  return job;
+}
+function addFiles(list) {
+  if (!space) return;
+  for (const f of list) {
+    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') continue;
+    f.arrayBuffer().then((buf) => {
+      const bytes = new Uint8Array(buf);
+      startJob(f.name, bytes);
+      storeFile(f.name, bytes);
+    });
+  }
+}
+
+// ---------- personal keys ----------
+const KEYS = JSON.parse(document.getElementById('ink-keys').textContent);
+const DAY = 864e5;
+const anchorMs = Date.UTC(...KEYS.anchor.split('-').map((x, i) => (i === 1 ? +x - 1 : +x)));
+const periodNow = () => Math.floor((Date.now() - anchorMs) / (KEYS.days * DAY));
+const periodEnd = (p) => new Date(anchorMs + (p + 1) * KEYS.days * DAY - DAY);
+const fmtDay = (d) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const te = new TextEncoder();
+const subtle = window.crypto && crypto.subtle;
+const sha = async (str) => new Uint8Array(await subtle.digest('SHA-256', te.encode(str)));
+const toHex = (u) => Array.from(u, (b) => b.toString(16).padStart(2, '0')).join('');
+const fromHex = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
+const normKey = (k) => k.toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/U/g, 'V').replace(/[^0-9A-HJKMNP-TV-Z]/g, '');
+let space = null; // { tag, aes } once unlocked
+
+async function tryKey(raw, quiet) {
+  const p = periodNow();
+  const rows = KEYS.periods[p];
+  if (!rows) return { error: 'This copy of Ink Saver has run out of keys. Ask for the latest version.' };
+  if (!subtle) return { error: 'This browser can’t check keys here. Open Ink Saver in Chrome, Edge, Safari or Firefox.' };
+  const k = normKey(raw);
+  if (k.length !== 12) return { error: quiet ? '' : 'Keys have 12 letters and numbers, like XXXX-XXXX-XXXX.' };
+  const h = toHex(await sha('ink-verify|' + p + '|' + k)).slice(0, 24);
+  const row = rows.find((r) => r[0] === h);
+  if (!row) return { error: quiet ? '' : 'That key isn’t right, or it has expired. Keys change every two weeks.' };
+  const ks = await sha('ink-wrap|' + p + '|' + k);
+  const sk = fromHex(row[1]).map((b, i) => b ^ ks[i]);
+  const tag = toHex(await sha('ink-space|' + toHex(sk))).slice(0, 16);
+  const aes = await subtle.importKey('raw', sk, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return { space: { tag, aes }, key: k, period: p };
+}
+function showUnlocked(p) {
+  $('lock').hidden = true;
+  $('appbody').hidden = false;
+  $('until').textContent = fmtDay(periodEnd(p));
+}
+async function unlockWith(raw, quiet) {
+  const r = await tryKey(raw, quiet);
+  if (r.error !== undefined) { $('lockmsg').textContent = r.error; return false; }
+  space = r.space;
+  try { localStorage.setItem('inksaver-key', JSON.stringify({ k: r.key, p: r.period })); } catch (e) {}
+  showUnlocked(r.period);
+  renderStored();
+  return true;
+}
+function lockApp() {
+  space = null;
+  if (typeof master !== 'undefined' && master) { master = null; $('owner').hidden = true; $('olist').textContent = ''; }
+  $('whoami').textContent = 'Unlocked'; $('lockbtn').textContent = 'Lock';
+  try { localStorage.removeItem('inksaver-key'); localStorage.removeItem('inksaver-master'); } catch (e) {}
+  jobs.length = 0; jobsEl.textContent = '';
+  $('slist').textContent = '';
+  $('appbody').hidden = true; $('lock').hidden = false;
+  $('keyin').value = ''; $('lockmsg').textContent = '';
+  $('ownerform').hidden = true; $('ownerpw').value = ''; $('ownermsg').textContent = ''; $('ownerstay').checked = false;
+}
+$('keyform').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('keybtn').disabled = true;
+  await unlockWith($('keyin').value, false).catch(() => { $('lockmsg').textContent = 'Something went wrong checking the key. Try again.'; });
+  $('keybtn').disabled = false;
+});
+$('keyin').addEventListener('input', () => {
+  const k = normKey($('keyin').value).slice(0, 12);
+  const pretty = k.replace(/(.{4})(?=.)/g, '$1-');
+  if ($('keyin').value !== pretty && $('keyin').value.replace(/-/g, '').length <= 12) $('keyin').value = pretty;
+  $('lockmsg').textContent = '';
+});
+$('lockbtn').addEventListener('click', lockApp);
+
+// ---------- owner (master) login ----------
+const APP_URL = 'https://claude.ai/artifact/KZJFPuGVwSRNdWkRjmLdid';
+const b64d = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
+const b64e = (u) => btoa(String.fromCharCode(...u));
+const fmtKey = (k) => k.slice(0, 4) + '-' + k.slice(4, 8) + '-' + k.slice(8);
+let master = null; // { vault, aes, extra: {names:{}, removed:[]} }
+async function vaultKeyFrom(pw) {
+  const v = KEYS.vault;
+  const base = await subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64d(v.salt), iterations: v.iter }, base, 256));
+}
+async function openVault(raw) {
+  const aes = await subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const plain = await subtle.decrypt({ name: 'AES-GCM', iv: b64d(KEYS.vault.iv) }, aes, b64d(KEYS.vault.ct));
+  const vault = JSON.parse(new TextDecoder().decode(plain));
+  let extra = { names: {}, removed: [] };
+  try {
+    const box = JSON.parse(localStorage.getItem('inksaver-owner') || 'null');
+    if (box) extra = JSON.parse(new TextDecoder().decode(await subtle.decrypt({ name: 'AES-GCM', iv: b64d(box.iv) }, aes, b64d(box.ct))));
+  } catch (e) {}
+  return { vault, aes, extra };
+}
+async function saveExtra() {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, master.aes, te.encode(JSON.stringify(master.extra))));
+  try { localStorage.setItem('inksaver-owner', JSON.stringify({ iv: b64e(iv), ct: b64e(ct) })); } catch (e) {}
+}
+const slotName = (i) => master.extra.names[i] || master.vault.slots[i].name || null;
+const slotLive = (i) => !!slotName(i) && !master.extra.removed.includes(i);
+async function enterOwner(raw, stay) {
+  master = await openVault(raw);
+  if (stay) { try { localStorage.setItem('inksaver-master', b64e(raw)); } catch (e) {} }
+  const me = master.vault.slots.findIndex((x) => x.name === master.vault.owner);
+  const p = periodNow();
+  const ok = await unlockWith(master.vault.slots[Math.max(0, me)].keys[p], true);
+  if (!ok) throw new Error('no key');
+  $('whoami').textContent = 'Logged in as ' + master.vault.owner + ' (owner)';
+  $('lockbtn').textContent = 'Log out';
+  renderOwner();
+}
+async function copyText(text, note) {
+  try { await navigator.clipboard.writeText(text); note.textContent = 'Copied'; }
+  catch (e) { note.textContent = 'Couldn’t copy: select it instead'; }
+  setTimeout(() => { note.textContent = ''; }, 2500);
+}
+function renderOwner() {
+  if (!master) { $('owner').hidden = true; return; }
+  const p = periodNow();
+  const endTxt = fmtDay(periodEnd(p));
+  $('orange').textContent = 'Valid until ' + endTxt + ' · next keys from ' + fmtDay(new Date(periodEnd(p).getTime() + DAY));
+  const list = $('olist');
+  list.textContent = '';
+  master.vault.slots.forEach((slot, i) => {
+    if (!slotLive(i)) return;
+    const name = slotName(i), cur = slot.keys[p], nxt = slot.keys[p + 1];
+    const card = el('div', 'person');
+    const row = el('div', 'prow');
+    const note = el('span', 'copied');
+    const b1 = el('button', 'main', 'Copy key'); b1.type = 'button';
+    b1.addEventListener('click', () => copyText(fmtKey(cur), note));
+    const b2 = el('button', null, 'Copy message'); b2.type = 'button';
+    b2.addEventListener('click', () => copyText('Hi ' + name + ', your Ink Saver key until ' + endTxt + ' is ' + fmtKey(cur) + '. Open Ink Saver: ' + APP_URL, note));
+    row.append(el('span', 'pname', name), el('span', 'pkey', cur ? fmtKey(cur) : 'Out of keys'), b1, b2);
+    if (name !== master.vault.owner) {
+      const rm = el('button', null, 'Remove'); rm.type = 'button';
+      rm.addEventListener('click', async () => {
+        if (!rm.classList.contains('sure')) { rm.classList.add('sure'); rm.textContent = 'Remove ' + name + '?'; setTimeout(() => { rm.classList.remove('sure'); rm.textContent = 'Remove'; }, 4000); return; }
+        master.extra.removed.push(i); await saveExtra(); renderOwner();
+      });
+      row.append(rm);
+    }
+    row.append(note);
+    card.append(row);
+    if (nxt) {
+      const nx = el('div', 'pnext');
+      const note2 = el('span', 'copied');
+      const b3 = el('button', null, 'Copy'); b3.type = 'button';
+      b3.addEventListener('click', () => copyText(fmtKey(nxt), note2));
+      nx.append(el('span', null, 'Next key:'), el('code', null, fmtKey(nxt)), b3, note2);
+      card.append(nx);
+    }
+    list.append(card);
+  });
+  const free = master.vault.slots.some((x, i) => !slotName(i) && !master.extra.removed.includes(i));
+  $('oadd').hidden = !free;
+  $('onote').textContent = free
+    ? 'Only you see this. People ask you for their key; new keys are made automatically every second Monday. Removing someone stops their key working from the next change, as long as you don’t send them a new one.'
+    : 'All key slots are in use. Ask Claude for more.';
+  $('owner').hidden = false;
+}
+$('oadd').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('oname').value.trim().slice(0, 40);
+  if (!name || !master) return;
+  const i = master.vault.slots.findIndex((x, j) => !slotName(j) && !master.extra.removed.includes(j));
+  if (i < 0) return;
+  master.extra.names[i] = name;
+  await saveExtra();
+  $('oname').value = '';
+  renderOwner();
+});
+$('ownerlink').addEventListener('click', () => { $('ownerform').hidden = !$('ownerform').hidden; if (!$('ownerform').hidden) $('ownerpw').focus(); });
+$('ownerform').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!subtle) { $('ownermsg').textContent = 'This browser can’t check passwords here.'; return; }
+  $('ownerbtn').disabled = true; $('ownermsg').textContent = 'Checking…';
+  try {
+    const raw = await vaultKeyFrom($('ownerpw').value);
+    await enterOwner(raw, $('ownerstay').checked);
+    $('ownerpw').value = ''; $('ownermsg').textContent = '';
+  } catch (err) { master = null; $('ownermsg').textContent = 'That password isn’t right.'; }
+  $('ownerbtn').disabled = false;
+});
+
+// ---------- stored scripts: encrypted, on this device, deleted after 14 days ----------
+const KEEP_MS = 14 * DAY;
+let dbp = null;
+function idb() {
+  if (dbp) return dbp;
+  dbp = new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open('inksaver', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'id', autoIncrement: true });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    } catch (e) { rej(e); }
+  });
+  return dbp;
+}
+const tx = (mode, fn) => idb().then((d) => new Promise((res, rej) => {
+  const t = d.transaction('files', mode);
+  const out = fn(t.objectStore('files'));
+  t.oncomplete = () => res(out && out.result !== undefined ? out.result : undefined);
+  t.onerror = () => rej(t.error);
+  t.onabort = () => rej(t.error);
+}));
+async function purgeExpired() {
+  const cutoff = Date.now() - KEEP_MS;
+  await tx('readwrite', (st) => {
+    const c = st.openCursor();
+    c.onsuccess = () => { const cur = c.result; if (!cur) return; if (!(cur.value.created > cutoff)) cur.delete(); cur.continue(); };
+  });
+}
+async function seal(bytes) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return { iv, ct: new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, space.aes, bytes)) };
+}
+const open_ = async (aes, box) => new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: box.iv }, aes, box.ct));
+async function storeFile(name, bytes) {
+  if (!space) return;
+  const s0 = space;
+  try {
+    const rec = { space: s0.tag, created: Date.now(), size: bytes.length, name: await seal(te.encode(name)), data: await seal(bytes) };
+    await tx('readwrite', (st) => st.add(rec));
+    if (space === s0) renderStored();
+  } catch (e) { storageOff(); }
+}
+function storageOff() { $('storednote').textContent = 'Storing scripts isn’t available in this browser view. Files are still converted as normal.'; $('slist').textContent = ''; }
+async function renderStored() {
+  if (!space) return;
+  const s0 = space;
+  let recs;
+  try { await purgeExpired(); recs = await tx('readonly', (st) => st.getAll()); } catch (e) { storageOff(); return; }
+  if (space !== s0) return;
+  const mine = recs.filter((r) => r.space === s0.tag && r.created > Date.now() - KEEP_MS).sort((a, b) => b.created - a.created);
+  const list = $('slist');
+  list.textContent = '';
+  if (!mine.length) { list.append(el('li', 'sempty', 'Nothing stored yet. Drop a PDF above and it will be kept here.')); return; }
+  for (const r of mine) {
+    let name = 'Script';
+    try { name = new TextDecoder().decode(await open_(s0.aes, r.name)); } catch (e) {}
+    const li = el('li');
+    const info = el('div');
+    const nm = el('span', 'nm', name);
+    const left = Math.max(1, Math.ceil((r.created + KEEP_MS - Date.now()) / DAY));
+    const meta = el('span', 'meta', 'Added ' + new Date(r.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' · ' + fmtSize(r.size) + ' · deleted in ' + plural(left, 'day'));
+    info.append(nm, meta);
+    const acts = el('div', 'acts');
+    const openB = el('button', null, 'Open'); openB.type = 'button';
+    openB.addEventListener('click', async () => {
+      try { startJob(name, await open_(s0.aes, r.data)); jobsEl.firstChild.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      catch (e) { openB.textContent = 'Can’t open'; }
+    });
+    const delB = el('button', null, 'Delete'); delB.type = 'button';
+    delB.addEventListener('click', async () => {
+      if (!delB.classList.contains('sure')) { delB.classList.add('sure'); delB.textContent = 'Delete for good?'; setTimeout(() => { delB.classList.remove('sure'); delB.textContent = 'Delete'; }, 4000); return; }
+      try { await tx('readwrite', (st) => st.delete(r.id)); } catch (e) {}
+      renderStored();
+    });
+    acts.append(openB, delB);
+    li.append(info, acts);
+    list.append(li);
+  }
+}
+// delete expired scripts whenever the app is open, even before anyone unlocks it
+purgeExpired().catch(() => {});
+setInterval(() => { purgeExpired().catch(() => {}); if (space) renderStored(); }, 60 * 60 * 1000);
+// stay unlocked for the rest of this fortnight on this device
+(async () => {
+  try {
+    const m = localStorage.getItem('inksaver-master');
+    if (m && subtle) { await enterOwner(b64d(m), false); return; }
+  } catch (e) { master = null; try { localStorage.removeItem('inksaver-master'); } catch (e2) {} }
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('inksaver-key') || 'null'); } catch (e) {}
+  if (saved && saved.k && saved.p === periodNow()) { const ok = await unlockWith(saved.k, true).catch(() => false); if (ok) return; }
+  try { localStorage.removeItem('inksaver-key'); } catch (e) {}
+  $('lock').hidden = false;
+})();
+
+function buildCard(job) {
+  const card = el('article', 'job');
+  const head = el('div', 'jobhead');
+  const info = el('div');
+  info.append(el('h3', null, job.name));
+  job.statEl = el('div', 'stat', 'Reading…');
+  job.warnEl = el('div', 'warn');
+  info.append(job.statEl, job.warnEl);
+  job.dlBtn = el('button', 'dl', window.inkDesktop ? 'Save PDF' : 'Download PDF');
+  job.dlBtn.type = 'button';
+  job.dlBtn.disabled = true;
+  job.dlBtn.addEventListener('click', () => save(job));
+  const btns = el('div', 'jbtns');
+  if (window.inkDesktop) {
+    job.prBtn = el('button', 'dl ghostdl', 'Open to print');
+    job.prBtn.type = 'button';
+    job.prBtn.disabled = true;
+    job.prBtn.addEventListener('click', async () => {
+      try { await window.inkDesktop.openForPrint(outName(job.name), job.out); showMsg(job, 'Opened in Preview. Press ⌘P there to print.', false); }
+      catch (e) { showMsg(job, 'Couldn’t open the file for printing. Use Save PDF instead.', true); }
+    });
+    btns.append(job.prBtn);
+  }
+  btns.append(job.dlBtn);
+  head.append(info, btns);
+  job.bar = el('div', 'bar'); job.bar.append(el('i'));
+  const proof = el('div', 'proof');
+  const mk = (label) => {
+    const fig = el('figure');
+    fig.append(el('figcaption', null, label));
+    const sheet = el('div', 'sheet');
+    const cv = el('canvas');
+    const w = el('span', 'wait', 'Drawing page…');
+    sheet.append(cv, w);
+    fig.append(sheet);
+    proof.append(fig);
+    return { cv, w };
+  };
+  job.before = mk('Before');
+  job.after = mk('After — what will print');
+  const pager = el('div', 'pager');
+  const prev = el('button', null, '‹'); prev.type = 'button'; prev.setAttribute('aria-label', 'Previous page');
+  const next = el('button', null, '›'); next.type = 'button'; next.setAttribute('aria-label', 'Next page');
+  job.pageEl = el('span', null, 'Page 1');
+  prev.addEventListener('click', () => turn(job, -1));
+  next.addEventListener('click', () => turn(job, 1));
+  pager.append(prev, job.pageEl, next);
+  job.msgEl = el('div', 'msg');
+  job.msgEl.hidden = true;
+  card.append(head, job.bar, proof, pager, job.msgEl);
+  card.tabIndex = -1;
+  card.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') turn(job, -1); if (e.key === 'ArrowRight') turn(job, 1); });
+  job.card = card;
+}
+
+async function runJob(job) {
+  const run = ++job.run;
+  job.dlBtn.disabled = true;
+  if (job.prBtn) job.prBtn.disabled = true;
+  job.warnEl.textContent = '';
+  job.statEl.textContent = 'Working…';
+  const fill = job.bar.firstChild;
+  fill.style.width = '0%';
+  try {
+    const res = await engine.process(job.orig.slice(), Object.assign(opts(), {
+      onProgress: (i, n) => { if (run === job.run) { fill.style.width = Math.round((i / n) * 100) + '%'; job.statEl.textContent = 'Working… page ' + i + ' of ' + n; } },
+    }));
+    if (run !== job.run) return;
+    job.out = res.bytes;
+    const s = res.stats;
+    const bits = [plural(s.pages, 'page')];
+    if (s.images + s.inlineImages) bits.push(plural(s.images + s.inlineImages, 'picture') + ' removed');
+    if (s.graphicsKept) bits.push((s.graphicsKept === 1 ? '1 logo or title' : s.graphicsKept + ' logos and titles') + ' kept in black');
+    if (s.fillsRemoved + s.shadings) bits.push(plural(s.fillsRemoved + s.shadings, 'coloured area') + ' removed');
+    bits.push(fmtSize(job.orig.length) + ' → ' + fmtSize(job.out.length));
+    job.statEl.textContent = bits.join(' · ');
+    const warns = [];
+    if (s.scannedPages.length) warns.push((s.scannedPages.length === 1 ? 'Page ' : 'Pages ') + s.scannedPages.slice(0, 8).join(', ') + (s.scannedPages.length > 8 ? '…' : '') + ' look like scans and will print blank. Untick “Remove pictures” for this file.');
+    warns.push(...new Set(s.warnings));
+    job.warnEl.textContent = warns.join(' ');
+    fill.style.width = '100%';
+    job.dlBtn.disabled = false;
+    if (job.prBtn) job.prBtn.disabled = false;
+    await openDocs(job);
+  } catch (e) {
+    if (run !== job.run) return;
+    job.statEl.textContent = '';
+    job.warnEl.textContent = e && e.code === 'ENCRYPTED' ? e.message : 'This file could not be converted. It may be damaged or not a real PDF.';
+    fill.style.width = '0%';
+    console.error(e);
+  }
+}
+
+async function openDocs(job) {
+  if (!window.pdfjsLib) { job.before.w.textContent = job.after.w.textContent = 'Preview unavailable'; return; }
+  try {
+    if (!job.docA) job.docA = await loadDoc(job.orig.slice());
+    const old = job.docB;
+    job.docB = await loadDoc(job.out.slice());
+    if (old) old.destroy().catch(() => {});
+    job.pages = job.docB.numPages;
+    job.page = Math.min(job.page, job.pages);
+    await draw(job);
+  } catch (e) {
+    console.error(e);
+    job.before.w.textContent = job.after.w.textContent = 'Preview unavailable — the download still works';
+  }
+}
+
+async function renderInto(doc, n, slot) {
+  slot.w.hidden = false;
+  if (slot.task) { slot.task.cancel(); await slot.task.promise.catch(() => {}); }
+  const page = await doc.getPage(n);
+  if (slot.task) { slot.task.cancel(); await slot.task.promise.catch(() => {}); }
+  const width = Math.max(240, slot.cv.parentElement.clientWidth || 480);
+  const base = page.getViewport({ scale: 1 });
+  const scale = (width / base.width) * Math.min(2, window.devicePixelRatio || 1);
+  const vp = page.getViewport({ scale });
+  // draw off-screen, then copy, so a cancelled render never leaves a half-drawn page
+  const off = document.createElement('canvas');
+  off.width = Math.round(vp.width); off.height = Math.round(vp.height);
+  const task = page.render({ canvasContext: off.getContext('2d'), viewport: vp });
+  slot.task = task;
+  try { await task.promise; } catch (e) { return; } finally { if (slot.task === task) slot.task = null; }
+  slot.cv.width = off.width; slot.cv.height = off.height;
+  slot.cv.getContext('2d').drawImage(off, 0, 0);
+  slot.w.hidden = true;
+}
+
+async function draw(job) {
+  job.pageEl.textContent = 'Page ' + job.page + ' of ' + job.pages;
+  const n = job.page;
+  await Promise.all([renderInto(job.docA, n, job.before), renderInto(job.docB, n, job.after)]).catch((e) => console.error(e));
+}
+
+function turn(job, d) {
+  if (!job.pages) return;
+  const p = Math.min(job.pages, Math.max(1, job.page + d));
+  if (p !== job.page) { job.page = p; draw(job); }
+}
+
+async function save(job) {
+  if (!job.out) return;
+  job.msgEl.hidden = true;
+  if (!downloads && window.claude && window.claude.use) downloads = await window.claude.use('downloads').catch(() => null);
+  if (window.inkDesktop) {
+    try {
+      const where = await window.inkDesktop.save(outName(job.name), job.out);
+      showMsg(job, 'Saved to your Downloads folder as “' + where.name + '”.', false);
+      const show = el('button', 'linkbtn', 'Show in Finder'); show.type = 'button';
+      show.addEventListener('click', () => window.inkDesktop.reveal(where.path));
+      job.msgEl.append(' ', show);
+    } catch (e) { showMsg(job, 'Couldn’t save the file. Check there’s space in your Downloads folder.', true); }
+    return;
+  }
+  if (!downloads && !window.claude) {
+    // standalone copy opened from the computer: an ordinary browser download
+    const url = URL.createObjectURL(new Blob([job.out], { type: 'application/pdf' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = outName(job.name);
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    showMsg(job, 'Saved “' + outName(job.name) + '” to your Downloads folder. Open it and print as normal.', false);
+    return;
+  }
+  if (!downloads) {
+    showMsg(job, 'Saving files isn’t available in this view. Open this page in your browser or the Claude desktop app to download.', true);
+    return;
+  }
+  try {
+    await downloads.save({ filename: outName(job.name), data: new Blob([job.out], { type: 'application/pdf' }) });
+    showMsg(job, 'Saved “' + outName(job.name) + '”. Open it and print as normal.', false);
+  } catch (e) {
+    const c = e && e.code;
+    if (c === 'declined') return;
+    if (c === 'rate_limited') showMsg(job, 'A save is already waiting for your answer. Try again in a moment.', true);
+    else if (c === 'host_unavailable') showMsg(job, 'This app can’t save files. Open the page in a browser or on a computer to download it.', true);
+    else showMsg(job, 'The download didn’t go through. Try again, or open this page in your browser.', true);
+  }
+}
+function showMsg(job, text, bad) { job.msgEl.textContent = text; job.msgEl.className = 'msg' + (bad ? ' err' : ''); job.msgEl.hidden = false; }
+
+// file input + drag and drop
+$('file').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+const tray = $('tray');
+['dragenter', 'dragover'].forEach((t) => tray.addEventListener(t, (e) => { e.preventDefault(); tray.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => tray.addEventListener(t, (e) => { e.preventDefault(); tray.classList.remove('over'); }));
+tray.addEventListener('drop', (e) => addFiles([...(e.dataTransfer?.files || [])]));
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => { e.preventDefault(); if (!tray.contains(e.target)) addFiles([...(e.dataTransfer?.files || [])]); });
+
+// re-run every loaded file when a setting changes; remember settings
+const ids = ['optImg', 'optGfx', 'optBg', 'optHidden'];
+try { const saved = JSON.parse(localStorage.getItem('inksaver-opts') || '{}'); ids.forEach((id) => { if (id in saved) $(id).checked = !!saved[id]; }); } catch (e) {}
+syncSub();
+ids.forEach((id) => $(id).addEventListener('change', () => {
+  syncSub();
+  try { localStorage.setItem('inksaver-opts', JSON.stringify(Object.fromEntries(ids.map((i) => [i, $(i).checked])))); } catch (e) {}
+  jobs.forEach((j) => { if (j.orig) runJob(j); });
+}));
+
+// redraw previews at the new width
+let rt;
+const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => jobs.forEach((j) => { if (j.docB) draw(j); }), 250); });
+ro.observe(jobsEl);
+
+// version + self-update (Mac app)
+const APP_VERSION = /*APPVER*/0;
+{
+  const ver = $('ver');
+  ver.append(el('span', null, 'Ink Saver version ' + APP_VERSION));
+  if (!window.inkDesktop) {
+    const a = el('a', null, 'Get the Mac app');
+    a.href = 'https://github.com/riothind-maker/ink-saver/releases/latest';
+    a.target = '_blank'; a.rel = 'noopener';
+    a.style.color = 'var(--ink)';
+    ver.append(a);
+  }
+  if (window.inkDesktop) {
+    const chk = el('button', 'linkbtn', 'Check for updates'); chk.type = 'button';
+    const note = el('span');
+    chk.addEventListener('click', async () => {
+      note.textContent = 'Checking…';
+      const r = await window.inkDesktop.checkForUpdate().catch(() => 'offline');
+      note.textContent = r === 'offline' ? 'Couldn’t check right now. Are you online?' : r === 'none' ? 'You have the latest version.' : '';
+    });
+    ver.append(chk, note);
+    window.inkDesktop.onUpdate((u) => {
+      $('upd').hidden = false;
+      if (u.kind === 'ready') {
+        $('updtitle').textContent = 'Ink Saver has been updated to version ' + u.version + '.';
+        $('updnotes').textContent = u.notes ? 'What’s new: ' + u.notes : 'Restart to start using it.';
+        $('updbtn').textContent = 'Restart now';
+        $('updbtn').onclick = () => window.inkDesktop.restart();
+      } else {
+        $('updtitle').textContent = 'A new version of the Ink Saver Mac app is available.';
+        $('updnotes').textContent = (u.notes ? u.notes + ' ' : '') + 'Download it once to keep getting updates.';
+        $('updbtn').textContent = 'Download';
+        $('updbtn').onclick = () => window.inkDesktop.openReleases();
+      }
+    });
+  }
+}
+
+// capabilities light up once the viewer answers
+(async () => {
+  if (!window.claude || !claude.use) return;
+  downloads = await claude.use('downloads').catch(() => null);
+  const desktop = await claude.use('desktop').catch(() => null);
+  try {
+    const st = desktop && desktop.install ? await desktop.install.state() : null;
+    const btn = $('install');
+    if (st === 'available') { btn.style.display = 'inline-flex'; btn.style.alignItems = 'center'; btn.addEventListener('click', () => desktop.install.request().catch(() => {})); }
+    else if (st === 'installed' && desktop.install.open) { btn.textContent = 'Open the app'; btn.style.display = 'inline-flex'; btn.style.alignItems = 'center'; btn.addEventListener('click', () => desktop.install.open().catch(() => {})); }
+  } catch (e) {}
+})();
+}
+</script>
+</body>
+</html>

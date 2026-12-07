@@ -1,0 +1,29 @@
+# Maintaining Ink Saver
+
+Notes for whoever updates Ink Saver next (usually Claude, from Rio's chat).
+
+## Where things are
+
+| What | Where |
+| --- | --- |
+| App screens and logic (one page) | `src/app.html` (template) + `src/engine.js` (PDF engine) |
+| Key check data (hashes + encrypted owner vault) | `src/keys_table.json`, built by `src/tools/keys.py` |
+| Mac app shell (window, Save PDF, Open to print, self-update) | `src/desktop/` |
+| Published updates the Mac app downloads | `updates/update.json` + `updates/ink-saver-<version>.html` |
+| Mac app download | GitHub Releases, asset `Ink-Saver-for-Mac.zip` |
+| Online version | claude.ai artifact `9646ed14-69c9-4c49-925e-216f9c39a0f6` (public) |
+
+**Secrets are never in this repository.** Everyone's keys and storage secrets (`keys_state.json`), the master password and the update signing key live only in the owner's private "Ink Saver keys" artifact (`13b0700e-0dc7-45f8-af07-9ac3402cd7c2`), inside its `data` JSON.
+
+## Shipping a change to everyone
+
+1. Edit `src/app.html` / `src/engine.js`.
+2. Build the page with the next version number: `build.py <version>` (bundles pdf-lib 1.17.1 and pdf.js 3.11.174 for the offline copy).
+3. Sign it: `make_update.py "Ink Saver.html" <version> <minShell> "<what's new>" updates/`, then commit and push to `main`. Mac apps pick it up within a few hours, or straight away via **Check for updates**.
+4. Publish the same build to the online artifact.
+
+`minShell` is the oldest Mac app shell the update works with (currently 2). Only raise it when `src/desktop/main.js` or `preload.js` change; then build a new Mac app (`make_shell.py`, `assemble_mac.py`, ad-hoc sign, zip) and attach it to a new release. Older apps will show a **Download** prompt.
+
+## Keys
+
+Keys change every 14 days from Monday 7 December 2026 (UTC), 78 fortnights ahead. There are 40 slots: Rio, Paul, Ruby and spares the owner can name from the app. Adding names everywhere at once means updating the vault in `keys_table.json` (`keys.py build`) and shipping an update.

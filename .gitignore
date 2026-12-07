@@ -1,0 +1,8 @@
+# secrets: never commit (kept on the owner's private "Ink Saver keys" page)
+keys_state.json
+keys_private.json
+keys_private_page.html
+master_password.txt
+update_signing_key.pem
+*.pem
+!src/update_public_key.pem
