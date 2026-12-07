@@ -1,8 +1,8 @@
 {
  "version": 2,
  "file": "ink-saver-2.html",
- "sha256": "1d989f9bddb2dcfb0746788e59f5d03776a319075cff5e8861cd711d4bb2047d",
+ "sha256": "eca89f68ab839bebdd895a006fc7fad91e61bfde76278b58a8d2ede3b60a6a7b",
  "minShell": 2,
  "notes": "First version with automatic updates.",
- "sig": "pIZ5W4deRYkteessUajLTxZbUQfx1BNrvM6iXgXmQb4y3+EABF6o85W+TyofQIJyVL/CRxuz4kw0rlvGgu3aCQ=="
+ "sig": "Pd3Zyt1nOaE/9blkSu4m9MGzDwOSEcgkquKjhdx0i/DnGSJhsGsbKDM+eqeRYdDoLAt3ojHdJBdPnjaWLll/DA=="
 }

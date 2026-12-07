@@ -8,6 +8,6 @@
  "shellVersion": 2,
  "contentVersion": 2,
  "updateBase": "https://raw.githubusercontent.com/riothind-maker/ink-saver/main/updates/",
- "releasesUrl": "https://github.com/riothind-maker/ink-saver/releases/latest",
+ "releasesUrl": "https://github.com/riothind-maker/ink-saver#download-for-mac",
  "updatePublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA+r2iEnw2wAfN77epXZpjg2WTHxjk1Aj8F6syT5+YWnk=\n-----END PUBLIC KEY-----\n"
 }

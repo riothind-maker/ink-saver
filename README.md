@@ -6,9 +6,9 @@ You need a personal access key to use it. Keys change every two weeks: ask Rio f
 
 ## Download for Mac
 
-**[Download Ink Saver for Mac](https://github.com/riothind-maker/ink-saver/releases/latest/download/Ink-Saver-for-Mac.zip)** (Apple Silicon Macs: M1 or newer)
+**[Download Ink Saver for Mac](https://github.com/riothind-maker/ink-saver/raw/main/download/Ink-Saver-for-Mac.tar.xz)** (Apple Silicon Macs: M1 or newer, about 80 MB)
 
-1. Double-click the downloaded zip, then drag **Ink Saver** into your **Applications** folder.
+1. Double-click the downloaded file (**Ink-Saver-for-Mac.tar.xz**) to unpack it, then drag **Ink Saver** into your **Applications** folder.
 2. Open it. macOS will say it can't verify the app: click **Done**.
 3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**, then confirm with your Mac password. You only do this once.
 4. Enter your key. The first time you save a PDF, click **Allow** when macOS asks about the Downloads folder.
