@@ -1,8 +1,8 @@
 {
- "version": 7,
- "file": "ink-saver-7.html",
- "sha256": "3c868466a06920992ee0497fb5eb3004613585f8e38091994c6a3e636a13f3e8",
+ "version": 8,
+ "file": "ink-saver-8.html",
+ "sha256": "b5741884a514e7da79e741ec529d9656bc3d97ffe5878c3604969762d183cbb4",
  "minShell": 2,
- "notes": "New for the owner: an Activity tab showing what everyone adds, saves and prints.",
- "sig": "W9FivC6i5epTKZT0XH+b4NKPkg1Pa7+dXyXReNUh+1wQG7leIKxbLlq2ix9wTDZZykKTiXJ9MV+niCiGiHtyCw=="
+ "notes": "Before and After previews for Word and PowerPoint files, and table borders and lines in Word and PowerPoint now print black.",
+ "sig": "sqFIeDro4hSJkNmZwbqAeahyCQ9PdCo6ESTvvpgGogOcMLATJavVlgLKHLJRdJvsZ0ONuCYg9BSw2vgCbTaiDQ=="
 }

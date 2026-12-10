@@ -45,3 +45,8 @@ Keys change every 14 days from Monday 7 December 2026 (UTC), 78 fortnights ahead
 - The Firestore security rules are in `firebase/firestore.rules` (create in that exact shape only, list allowed, no updates or deletes). The project ID and web API key are not secrets; the rules are what protect the data.
 - `src/tools/mockfs.js` is a local stand-in for the two Firestore calls, with the same checks as the rules, for testing.
 - Everyone sees a line under the title saying Rio can see a list of what they add, save and print. Keep that line if this changes.
+
+## Word and PowerPoint previews
+
+- Drawn by docx-preview (Word) and @jvmr/pptx-to-html (PowerPoint), bundled together with esbuild from `src/tools/officeprev-entry.js` (with `jszip` pointed at `src/tools/jszip-shim.js`, so they use the app's own JSZip) into `officeprev.min.js`, which `build.py` inlines as `lib-prev`.
+- Each preview is drawn inside a sandboxed frame (`sandbox="allow-same-origin"`, no scripts, no clicks), so nothing in a file can run.

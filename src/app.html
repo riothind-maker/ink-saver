@@ -272,6 +272,9 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 .sheet{position:relative;background:#fff;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 6px 18px rgba(0,0,0,.08);min-height:120px;display:grid;place-items:center}
 .sheet canvas{width:100%;height:auto;display:block;border-radius:4px}
 .sheet .wait{position:absolute;color:#777;font-size:14px}
+.sheet.office{display:block;overflow:hidden}.sheet.office canvas{display:none}.sheet.office .wait{position:static;display:block;padding:40px 0;text-align:center}.sheet.office .wait[hidden]{display:none}
+.sheet iframe.oprev{display:block;width:100%;height:0;border:0;pointer-events:none;background:#fff;border-radius:4px}
+.onote2{margin:0;padding:0 18px 14px;background:var(--panel);color:var(--mute);font-size:14px;text-align:center}
 .pager{display:flex;gap:10px;align-items:center;justify-content:center;padding:0 18px 16px;background:var(--panel)}
 .pager button{background:var(--bg);color:var(--ink);border:1px solid var(--line);width:44px}
 .pager span{min-width:7em;text-align:center;font-size:15px;white-space:nowrap}
@@ -312,6 +315,8 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
       <li>JSZip 3.10.1: MIT licence, © 2009–2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso</li>
       <li>PptxGenJS 3.12.0: MIT licence, © 2015–2022 Brent Ely</li>
       <li>docx 9.5.1: MIT licence, © 2016 Dolan Miu</li>
+      <li>docx-preview 0.4.1: Apache License 2.0, © Volodymyr Baydalka</li>
+      <li>pptx-to-html 1.1.3: MIT licence, © 2025 javier-mora</li>
       <li>Electron (Mac app): MIT licence, © Electron contributors and © 2013–2020 GitHub Inc.; includes Chromium, under its own open-source licences</li>
     </ul>
     <p style="margin-top:6px">Full licence texts: <a href="https://github.com/riothind-maker/ink-saver/blob/main/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">github.com/riothind-maker/ink-saver</a></p>
@@ -325,6 +330,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 <script type="text/plain" id="lib-pptx">/*PPTXLIB*/</script>
 <script type="text/plain" id="lib-docx">/*DOCXLIB*/</script>
 <script type="text/plain" id="lib-zip">/*ZIPLIB*/</script>
+<script type="text/plain" id="lib-prev">/*PREVLIB*/</script>
 <script>
 /*ENGINE*/
 </script>
@@ -957,8 +963,13 @@ function buildCard(job) {
   job.thumbsEl.setAttribute('aria-label', 'Pages to print');
   card.append(head, job.bar, proof, pager, job.thumbsEl, job.msgEl);
   if (job.kind !== 'pdf') {
-    proof.hidden = true; pager.hidden = true; job.thumbsEl.hidden = true;
-    card.insertBefore(el('p', 'msg', 'There’s no preview for ' + FMT[job.kind].label + ' files: save it and open it in ' + FMT[job.kind].label + ' to check it.'), job.msgEl);
+    // Word and PowerPoint: the same Before / After panes, drawn from the files themselves
+    job.thumbsEl.hidden = true;
+    job.pageEl.textContent = '';
+    for (const v of [job.before, job.after]) { v.cv.parentElement.classList.add('office'); v.w.textContent = 'Drawing preview…'; }
+    job.proofEl = proof; job.pagerEl = pager;
+    job.noteEl = el('p', 'onote2', 'Ink Saver draws this preview itself, so line breaks can differ slightly from ' + FMT[job.kind].label + '. Open the saved file to check the exact layout.');
+    card.insertBefore(job.noteEl, job.msgEl);
   }
   card.tabIndex = -1;
   card.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') turn(job, -1); if (e.key === 'ArrowRight') turn(job, 1); });
@@ -989,6 +1000,7 @@ async function runJob(job) {
       logOnce(job, bits.join(' · '));
       fill.style.width = '100%';
       job.dlBtn.disabled = false;
+      officePreview(job, run);
     } catch (e) {
       if (run !== job.run) return;
       console.error(e);
@@ -1251,6 +1263,7 @@ async function renderInto(doc, n, slot) {
 }
 
 async function draw(job) {
+  if (job.kind !== 'pdf') { drawOffice(job); return; }
   job.pageEl.textContent = 'Page ' + job.page + ' of ' + job.pages;
   const n = job.page;
   Array.from(job.thumbsEl.children).forEach((t, i) => t.classList.toggle('cur', i === n - 1));
@@ -1265,6 +1278,85 @@ async function draw(job) {
   } else job.after.cap.textContent = 'After: what will print';
   job.after.cv.style.opacity = sel && !job.keep[n - 1] ? '0.3' : '';
   await Promise.all([renderInto(job.docA, n, job.before), renderInto(afterDoc, afterPage, job.after)]).catch((e) => console.error(e));
+}
+
+// ---------- previews for Word and PowerPoint files ----------
+// Drawn by docx-preview and pptx-to-html into a sandboxed frame: nothing in the file can run there, and it can't be clicked.
+const previewLib = () => (useLib('lib-zip', 'JSZip') && useLib('lib-prev', 'inkPreview')) || null;
+async function slideSize(bytes) {
+  try {
+    const x = await (await JSZip.loadAsync(bytes)).file('ppt/presentation.xml').async('string');
+    const t = (x.match(/<p:sldSz\b[^>]*>/) || [''])[0];
+    const cx = +((t.match(/\bcx="(\d+)"/) || [])[1]), cy = +((t.match(/\bcy="(\d+)"/) || [])[1]);
+    if (cx > 0 && cy > 0) return { cx, cy };
+  } catch (e) {}
+  return { cx: 16, cy: 9 };
+}
+const frameDoc = (f, html) => new Promise((res) => { f.onload = () => res(f.contentDocument); f.srcdoc = html; });
+const PREV_CSS = 'html{overflow:hidden}html,body{margin:0;background:#fff}body{transform-origin:0 0;width:max-content}.pg[hidden]{display:none!important}section.docx.pg{margin:0!important;box-shadow:none!important}';
+async function renderOffice(view, bytes, kind) {
+  const L = previewLib();
+  if (!L) throw new Error('preview library missing');
+  const seq = view.seq = (view.seq || 0) + 1;
+  let f = view.frame;
+  if (!f) {
+    f = document.createElement('iframe');
+    f.className = 'oprev'; f.setAttribute('sandbox', 'allow-same-origin'); f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    view.cv.after(f); view.frame = f;
+  }
+  let doc;
+  if (kind === 'pptx') {
+    const sz = await slideSize(bytes.slice());
+    const W = 960, H = Math.round((W * sz.cy) / sz.cx);
+    const slides = await L.pptxToHtml(bytes.slice().buffer, { width: W, height: H, scaleToFit: true, letterbox: false });
+    if (seq !== view.seq) return null;
+    doc = await frameDoc(f, '<!doctype html><meta charset="utf-8"><style>' + PREV_CSS + '.pg{position:relative;width:' + W + 'px;height:' + H + 'px;overflow:hidden;background:#fff}</style><body>' + slides.map((x) => '<div class="pg" hidden>' + x + '</div>').join('') + '</body>');
+  } else {
+    doc = await frameDoc(f, '<!doctype html><meta charset="utf-8"><style>' + PREV_CSS + '</style><body></body>');
+    await L.renderDocx(new Blob([bytes]), doc.body, doc.head, { inWrapper: false, ignoreLastRenderedPageBreak: false, useBase64URL: true });
+    // docx-preview replaces the frame's styles with its own, so put ours back after it
+    const st = doc.createElement('style'); st.textContent = PREV_CSS; doc.head.append(st);
+    doc.body.querySelectorAll('section.docx').forEach((p) => { p.classList.add('pg'); p.hidden = true; });
+  }
+  if (seq !== view.seq) return null;
+  view.pages = [...doc.querySelectorAll('.pg')];
+  view.w.hidden = true;
+  return view.pages.length;
+}
+function showOffice(view, n) {
+  const f = view.frame;
+  if (!f || !view.pages || !f.contentDocument) return;
+  view.pages.forEach((p, i) => { p.hidden = i !== n - 1; });
+  const p = view.pages[n - 1], body = f.contentDocument.body;
+  if (!p) { f.style.height = '0'; return; }
+  body.style.transform = ''; body.style.transformOrigin = '0 0';
+  const s = f.clientWidth / (p.offsetWidth || 1);
+  body.style.transform = 'scale(' + s + ')';
+  f.style.height = Math.ceil(p.offsetHeight * s) + 'px';
+}
+function drawOffice(job) {
+  if (!job.pages) return;
+  job.pageEl.textContent = (job.kind === 'pptx' ? 'Slide ' : 'Page ') + job.page + ' of ' + job.pages;
+  showOffice(job.before, job.page);
+  showOffice(job.after, job.page);
+}
+async function officePreview(job, run) {
+  try {
+    if (!job.before.pages) await renderOffice(job.before, job.orig, job.kind);
+    if (run !== job.run) return;
+    const n = await renderOffice(job.after, job.out, job.kind);
+    if (n == null || run !== job.run) return;
+    job.pages = Math.max(job.before.pages ? job.before.pages.length : 0, n);
+    job.page = Math.min(Math.max(1, job.page || 1), job.pages || 1);
+    drawOffice(job);
+  } catch (e) {
+    console.error(e);
+    if (run !== job.run) return;
+    // no preview: say so plainly instead of leaving empty panes
+    job.proofEl.hidden = true; job.pagerEl.hidden = true;
+    job.noteEl.textContent = 'There’s no preview for this ' + FMT[job.kind].label + ' file: save it and open it in ' + FMT[job.kind].label + ' to check it.';
+    job.noteEl.className = 'msg';
+  }
 }
 
 function turn(job, d) {
@@ -1403,6 +1495,15 @@ const allOf = (doc, ns, name) => Array.from(doc.getElementsByTagNameNS(ns, name)
 const kidsOf = (node, ns, names) => Array.from(node.children).filter((c) => c.namespaceURI === ns && names.includes(c.localName));
 const FILLS = ['noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill'];
 const aEl = (doc, name) => doc.createElementNS(NS.a, 'a:' + name);
+// a drawn line (outline or table border) with a colour: make it black
+function blackLine(doc, ln) { if (kidsOf(ln, NS.a, ['solidFill', 'gradFill', 'pattFill']).length) setFill(ln, blackFill(doc), []); }
+// a Word border or underline with a colour: make it black ("auto" already is)
+function wBlack(e) {
+  const v = e.getAttributeNS(NS.w, 'color');
+  if (v === null && !e.hasAttributeNS(NS.w, 'themeColor')) return;
+  if (v === null || v.toLowerCase() !== 'auto') e.setAttributeNS(NS.w, 'w:color', '000000');
+  for (const at of ['themeColor', 'themeTint', 'themeShade']) e.removeAttributeNS(NS.w, at);
+}
 function blackFill(doc) { const f = aEl(doc, 'solidFill'); const c = aEl(doc, 'srgbClr'); c.setAttribute('val', '000000'); f.append(c); return f; }
 // swap an element's fill for a new one, in the position the file format requires
 function setFill(parent, fill, after) {
@@ -1536,6 +1637,10 @@ async function cleanOffice(bytes, kind, o) {
       const sz = pres.getElementsByTagNameNS(NS.p, 'sldSz')[0];
       if (sz) { area = (+sz.getAttribute('cx')) * (+sz.getAttribute('cy')); minSide = (+sz.getAttribute('cx')) * 0.004; }
     }
+    // table styles stored in the file; any other style id is one of PowerPoint's built-in (coloured) styles
+    const GRID = '{5940675A-B579-460E-94D1-54222C63F5DA}'; // "No Style, Table Grid": thin black lines, no fills
+    const definedStyles = new Set([GRID, '{2D5ABB26-0587-4C30-8999-92F81FD0307C}']);
+    if (zip.file('ppt/tableStyles.xml')) for (const t of allOf(await read('ppt/tableStyles.xml'), NS.a, 'tblStyle')) definedStyles.add(t.getAttribute('styleId'));
     for (const n of names) {
       if (!/^ppt\/(slides\/slide|slideLayouts\/slideLayout|slideMasters\/slideMaster|diagrams\/drawing)\d*\.xml$/.test(n)) continue;
       const doc = await read(n);
@@ -1550,6 +1655,10 @@ async function cleanOffice(bytes, kind, o) {
         cleanShapes(doc, allOf(doc, NS.p, 'spPr').concat(allOf(doc, NS.dsp, 'spPr')), area, minSide, st);
         for (const g of allOf(doc, NS.p, 'grpSpPr')) if (hasFill(g)) { setFill(g, aEl(doc, 'noFill'), ['xfrm']); st.fills++; }
         for (const tc of allOf(doc, NS.a, 'tcPr')) if (hasFill(tc)) { setFill(tc, aEl(doc, 'noFill'), ['lnL', 'lnR', 'lnT', 'lnB', 'lnTlToBr', 'lnBlToTr', 'cell3D']); st.fills++; }
+        // table borders print black
+        for (const tag of ['lnL', 'lnR', 'lnT', 'lnB', 'lnTlToBr', 'lnBlToTr']) for (const ln of allOf(doc, NS.a, tag)) blackLine(doc, ln);
+        // tables in a built-in coloured style: switch to the plain grid style
+        for (const id of allOf(doc, NS.a, 'tableStyleId')) if (!definedStyles.has(id.textContent.trim())) { id.textContent = GRID; st.fills++; }
       }
       blackText(doc, st);
       write(n, doc);
@@ -1557,6 +1666,12 @@ async function cleanOffice(bytes, kind, o) {
     if (o.removeBackgrounds && zip.file('ppt/tableStyles.xml')) {
       const doc = await read('ppt/tableStyles.xml');
       for (const f of allOf(doc, NS.a, 'fill')) { while (f.firstChild) f.firstChild.remove(); f.append(aEl(doc, 'noFill')); }
+      // table style borders: drawn lines black, theme-coloured line references black
+      for (const ln of allOf(doc, NS.a, 'ln')) blackLine(doc, ln);
+      for (const r of allOf(doc, NS.a, 'lnRef')) { while (r.firstChild) r.firstChild.remove(); const c = aEl(doc, 'srgbClr'); c.setAttribute('val', '000000'); r.append(c); }
+      // tables with no style of their own use the default one: make that the plain grid too if it's a built-in coloured style
+      const lst = doc.documentElement;
+      if (lst && lst.getAttribute('def') && !definedStyles.has(lst.getAttribute('def'))) lst.setAttribute('def', GRID);
       write('ppt/tableStyles.xml', doc);
     }
   } else {
@@ -1570,10 +1685,13 @@ async function cleanOffice(bytes, kind, o) {
         st.text++;
       }
       for (const tag of ['textFill', 'textOutline', 'glow', 'shadow', 'reflection']) allOf(doc, NS.w14, tag).forEach((e) => e.remove());
+      for (const u of allOf(doc, NS.w, 'u')) wBlack(u); // coloured underlines
       const inBody = !/(styles|numbering|settings)\.xml$/.test(n); // only count what's in the document itself
       if (o.removeBackgrounds) {
         for (const tag of ['highlight', 'shd']) for (const e of allOf(doc, NS.w, tag)) { e.remove(); if (inBody) st.fills++; }
         for (const e of allOf(doc, NS.w, 'background').concat(allOf(doc, NS.w, 'displayBackgroundShape'))) { e.remove(); st.bg++; }
+        // table, paragraph, page and text borders print black
+        for (const b of ['top', 'left', 'bottom', 'right', 'start', 'end', 'insideH', 'insideV', 'tl2br', 'tr2bl', 'between', 'bar', 'bdr']) for (const e of allOf(doc, NS.w, b)) wBlack(e);
         cleanShapes(doc, allOf(doc, NS.wps, 'spPr'), 7772400 * 10058400, 7772400 * 0.004, st);
       }
       if (o.removeImages) {
@@ -1728,7 +1846,7 @@ ids.forEach((id) => $(id).addEventListener('change', () => {
 
 // redraw previews at the new width
 let rt;
-const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => jobs.forEach((j) => { if (j.docB) draw(j); }), 250); });
+const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => jobs.forEach((j) => { if (j.docB || (j.after && j.after.pages)) draw(j); }), 250); });
 ro.observe(jobsEl);
 
 // version + self-update (Mac app)
