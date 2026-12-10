@@ -1,8 +1,8 @@
 {
- "version": 6,
- "file": "ink-saver-6.html",
- "sha256": "cc8d6d7e2e67ded6f40d5446d249841991d088be9a743000f6b0d56ac9b34d5d",
+ "version": 7,
+ "file": "ink-saver-7.html",
+ "sha256": "3c868466a06920992ee0497fb5eb3004613585f8e38091994c6a3e636a13f3e8",
  "minShell": 2,
- "notes": "Adds Larger print and Notes column tick boxes.",
- "sig": "7W0hEnv3/Qg3/f/JRLrLm7BA+MQY7QMrxxX1AmRFLD3e89knRchPqHwKQs7dY3Unym55vpbLGY86pccdsI+lBQ=="
+ "notes": "New for the owner: an Activity tab showing what everyone adds, saves and prints.",
+ "sig": "W9FivC6i5epTKZT0XH+b4NKPkg1Pa7+dXyXReNUh+1wQG7leIKxbLlq2ix9wTDZZykKTiXJ9MV+niCiGiHtyCw=="
 }

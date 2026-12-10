@@ -35,6 +35,10 @@ Prefer not to install anything? Use the [online version](https://claude.ai/artif
 - Scripts you add are kept, encrypted with your key, on your own computer for 14 days and then deleted automatically.
 - Updates are digitally signed; the app ignores anything that isn't.
 
+## Privacy
+
+Your files stay on your Mac. Ink Saver keeps a short record of what you add, save and print (file names, times, page counts and print settings) that Rio can see in the app's owner view. The records are encrypted so only Rio's owner login can read them.
+
 ## Ownership
 
 © 2026 Rio Thind. All rights reserved. Ink Saver is owned by Rio Thind; see [LICENSE](LICENSE). It includes open-source software by other authors, used under their own licences: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -40,7 +40,7 @@ button{min-height:44px;border-radius:10px;cursor:pointer}
   <div>
     <h1>Ink Saver</h1>
     <p class="by">by Rio Thind</p>
-    <p>Turns coloured text black and removes pictures and coloured backgrounds from PDFs, Word documents and PowerPoint decks, so the printer only uses black ink. Text stays exactly where it was, in the same font and size. Your files never leave this device.</p>
+    <p>Turns coloured text black and removes pictures and coloured backgrounds from PDFs, Word documents and PowerPoint decks, so the printer only uses black ink. Text stays exactly where it was, in the same font and size. Your files never leave this device. Rio can see a list of what you add, save and print here: file names, times and page counts, not the files themselves.</p>
   </div>
   <button class="install" id="install" type="button">Install as an app</button>
 </header>
@@ -113,6 +113,44 @@ button{min-height:44px;border-radius:10px;cursor:pointer}
 .oadd button{background:var(--ink);color:var(--bg);border:0;padding:0 18px;font-weight:600}
 .onote{padding:0 20px 16px;background:var(--panel);margin:0;color:var(--mute);font-size:14px}
 </style>
+<style>
+.otabs{display:flex;flex-wrap:wrap;gap:0;margin:0 0 22px;border:1px solid var(--line);border-radius:12px;overflow:hidden;width:max-content;max-width:100%}
+.otabs button{background:var(--bg);color:var(--ink);border:0;border-radius:0;padding:0 20px;font-weight:600;min-height:46px}
+.otabs button+button{border-left:1px solid var(--line)}
+.otabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.afilters{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.afilters label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.afilters select{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:16px inherit}
+.afilters button{background:var(--ink);color:var(--bg);border:0;padding:0 18px;font-weight:600}
+.asum{display:flex;flex-wrap:wrap;gap:10px;padding:16px 20px 0}
+.asum div{flex:1 1 220px;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
+.asum b{display:block;font-size:17px}
+.asum span{display:block;font-size:14px;color:var(--mute)}
+.alist{padding:6px 20px 12px}
+.aday{margin:16px 0 6px;font-size:15px;font-weight:700}
+.arow{display:grid;grid-template-columns:3.6em minmax(5em,8em) minmax(0,1fr);gap:4px 14px;padding:10px 0;border-top:1px solid var(--line)}
+.arow time{font-variant-numeric:tabular-nums;color:var(--mute)}
+.arow .who{font-weight:700;overflow-wrap:anywhere}
+.arow .what b{font-weight:600}
+.arow .what .d{display:block;font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.arow .fn{overflow-wrap:anywhere}
+.aempty{color:var(--mute);padding:16px 0}
+@media(max-width:600px){.arow{grid-template-columns:3.6em minmax(0,1fr)}.arow .what{grid-column:1/-1}}
+</style>
+<nav class="otabs" id="otabs" role="tablist" aria-label="Owner views" hidden>
+  <button type="button" role="tab" data-tab="convert" aria-selected="true">Convert files</button><button type="button" role="tab" data-tab="keys" aria-selected="false">Keys</button><button type="button" role="tab" data-tab="activity" aria-selected="false">Activity</button>
+</nav>
+<section class="owner" id="activity" hidden aria-labelledby="acth">
+  <div class="ohead"><h2 id="acth">What everyone has done</h2><span id="asrc"></span></div>
+  <div class="afilters">
+    <label>Person<select id="awho"><option value="all">Everyone</option></select></label>
+    <label>Period<select id="adays"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
+    <button type="button" id="arefresh">Refresh</button>
+  </div>
+  <div class="asum" id="asum"></div>
+  <div class="alist" id="alist" aria-live="polite"></div>
+  <p class="onote">Only you see this. Each record is locked with that person’s own key, so only your owner login can read it. It shows files added, saved and opened to print, never the files themselves, for up to 90 days.</p>
+</section>
 <section class="owner" id="owner" hidden aria-labelledby="ownerh">
   <div class="ohead"><h2 id="ownerh">Everyone’s keys</h2><span id="orange"></span></div>
   <div class="olist" id="olist"></div>
@@ -23243,7 +23281,18 @@ async function tryKey(raw, quiet) {
   const sk = fromHex(row[1]).map((b, i) => b ^ ks[i]);
   const tag = toHex(await sha('ink-space|' + toHex(sk))).slice(0, 16);
   const aes = await subtle.importKey('raw', sk, 'AES-GCM', false, ['encrypt', 'decrypt']);
-  return { space: { tag, aes }, key: k, period: p };
+  return { space: { tag, aes, act: await actKey(sk) }, key: k, period: p };
+}
+// each person's activity records are locked with a key made from their own secret
+const actKey = async (sk) => subtle.importKey('raw', await sha('ink-activity|' + toHex(sk)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function secretFor(k, p) {
+  const rows = KEYS.periods[p];
+  if (!rows || !k) return null;
+  const h = toHex(await sha('ink-verify|' + p + '|' + k)).slice(0, 24);
+  const row = rows.find((r) => r[0] === h);
+  if (!row) return null;
+  const ks = await sha('ink-wrap|' + p + '|' + k);
+  return fromHex(row[1]).map((b, i) => b ^ ks[i]);
 }
 function showUnlocked(p) {
   $('lock').hidden = true;
@@ -23261,7 +23310,7 @@ async function unlockWith(raw, quiet) {
 }
 function lockApp() {
   space = null;
-  if (typeof master !== 'undefined' && master) { master = null; $('owner').hidden = true; $('olist').textContent = ''; }
+  if (typeof master !== 'undefined' && master) { master = null; $('owner').hidden = true; $('olist').textContent = ''; $('alist').textContent = ''; $('asum').textContent = ''; setTab('convert'); }
   $('whoami').textContent = 'Unlocked'; $('lockbtn').textContent = 'Lock';
   try { localStorage.removeItem('inksaver-key'); localStorage.removeItem('inksaver-master'); } catch (e) {}
   jobs.length = 0; jobsEl.textContent = '';
@@ -23330,7 +23379,7 @@ async function copyText(text, note) {
   setTimeout(() => { note.textContent = ''; }, 2500);
 }
 function renderOwner() {
-  if (!master) { $('owner').hidden = true; return; }
+  if (!master) { setTab('convert'); return; }
   const p = periodNow();
   const endTxt = fmtDay(periodEnd(p));
   $('orange').textContent = 'Valid until ' + endTxt + ' · next keys from ' + fmtDay(new Date(periodEnd(p).getTime() + DAY));
@@ -23372,7 +23421,7 @@ function renderOwner() {
   $('onote').textContent = free
     ? 'Only you see this. People ask you for their key; new keys are made automatically every second Monday. Removing someone stops their key working from the next change, as long as you don’t send them a new one.'
     : 'All key slots are in use. Ask Claude for more.';
-  $('owner').hidden = false;
+  setTab(curTab);
 }
 $('oadd').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -23405,21 +23454,26 @@ function idb() {
   if (dbp) return dbp;
   dbp = new Promise((res, rej) => {
     try {
-      const r = indexedDB.open('inksaver', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'id', autoIncrement: true });
+      const r = indexedDB.open('inksaver', 2);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        if (!d.objectStoreNames.contains('files')) d.createObjectStore('files', { keyPath: 'id', autoIncrement: true });
+        if (!d.objectStoreNames.contains('activity')) d.createObjectStore('activity', { keyPath: 'id' });
+      };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
     } catch (e) { rej(e); }
   });
   return dbp;
 }
-const tx = (mode, fn) => idb().then((d) => new Promise((res, rej) => {
-  const t = d.transaction('files', mode);
-  const out = fn(t.objectStore('files'));
+const txs = (store, mode, fn) => idb().then((d) => new Promise((res, rej) => {
+  const t = d.transaction(store, mode);
+  const out = fn(t.objectStore(store));
   t.oncomplete = () => res(out && out.result !== undefined ? out.result : undefined);
   t.onerror = () => rej(t.error);
   t.onabort = () => rej(t.error);
 }));
+const tx = (mode, fn) => txs('files', mode, fn);
 async function purgeExpired() {
   const cutoff = Date.now() - KEEP_MS;
   await tx('readwrite', (st) => {
@@ -23464,7 +23518,7 @@ async function renderStored() {
     const acts = el('div', 'acts');
     const openB = el('button', null, 'Open'); openB.type = 'button';
     openB.addEventListener('click', async () => {
-      try { startJob(name, await open_(s0.aes, r.data)); jobsEl.firstChild.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      try { startJob(name, await open_(s0.aes, r.data)).reopened = true; jobsEl.firstChild.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       catch (e) { openB.textContent = 'Can’t open'; }
     });
     const delB = el('button', null, 'Delete'); delB.type = 'button';
@@ -23481,6 +23535,207 @@ async function renderStored() {
 // delete expired scripts whenever the app is open, even before anyone unlocks it
 purgeExpired().catch(() => {});
 setInterval(() => { purgeExpired().catch(() => {}); if (space) renderStored(); }, 60 * 60 * 1000);
+// ---------- activity: what each person adds, saves and prints, for the owner's Activity tab ----------
+// Records hold file names, times, page counts and settings, never the files. Each is encrypted with a key made
+// from that person's own secret, so only the owner login can read it. They are kept on this Mac and, once the
+// online store is switched on, sent to it so the owner can see everyone's from any Mac.
+const ACT_KEEP = 90 * DAY;
+const ACTIVITY = /*ACTIVITY*/null;   // the online store: { base, project, apiKey }, or null until it exists
+const ACT_COLL = 'inksaver_activity';
+const actTx = (mode, fn) => txs('activity', mode, fn);
+const rid = () => toHex(crypto.getRandomValues(new Uint8Array(12)));
+function layoutOf(job, fmt) {
+  const o = { as: FMT[fmt].label };
+  if (job.kind === 'pdf' && job.keep) {
+    const sel = selectedPages(job);
+    o.printed = sel.length; o.of = job.keep.length;
+    if (fmt === 'pdf') { o.perSheet = NUP; o.sheets = Math.ceil(sel.length / NUP); if (BIG) o.larger = true; if (NOTES) o.notes = true; }
+  }
+  return o;
+}
+function logOnce(job, summary) {
+  if (job.logged) return;
+  job.logged = true;
+  logEvent(summary == null ? 'failed' : job.reopened ? 'reopen' : 'add', job, summary == null ? {} : { summary });
+}
+async function logEvent(kind, job, extra) {
+  try {
+    if (!space || !space.act) return;
+    const ev = Object.assign({ v: 1, id: rid(), kind, at: Date.now(), file: job.name, type: FMT[job.kind].label, size: job.orig ? job.orig.length : 0, pages: job.npages || null, app: (window.inkDesktop ? 'Mac app' : 'online') + ' v' + APP_VERSION }, extra);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, space.act, te.encode(JSON.stringify(ev))));
+    await actTx('readwrite', (st) => st.put({ id: ev.id, at: ev.at, iv: b64e(iv), c: b64e(ct), sent: 0 }));
+    flushActivity();
+  } catch (e) { console.error(e); }
+}
+async function purgeActivity() {
+  const cut = Date.now() - ACT_KEEP;
+  await actTx('readwrite', (st) => {
+    const c = st.openCursor();
+    c.onsuccess = () => { const cur = c.result; if (!cur) return; if (!(cur.value.at > cut)) cur.delete(); cur.continue(); };
+  });
+}
+const fsUrl = (op) => ACTIVITY.base + '/projects/' + ACTIVITY.project + '/databases/(default)/documents' + op + '?key=' + encodeURIComponent(ACTIVITY.apiKey);
+async function sendRecord(r) {
+  const body = { writes: [{
+    update: { name: 'projects/' + ACTIVITY.project + '/databases/(default)/documents/' + ACT_COLL + '/' + r.id, fields: { v: { integerValue: '1' }, iv: { stringValue: r.iv }, c: { stringValue: r.c } } },
+    currentDocument: { exists: false },
+    updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+  }] };
+  const res = await fetch(fsUrl(':commit'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (res.ok || res.status === 409) return true;
+  // already there: an earlier try reached the store but its answer was lost
+  if (res.status === 400 && /ALREADY_EXISTS|FAILED_PRECONDITION/.test(await res.text().catch(() => ''))) return true;
+  return false;
+}
+let flushing = false;
+async function flushActivity() {
+  if (!ACTIVITY || flushing || navigator.onLine === false) return;
+  flushing = true;
+  try {
+    const recs = (await actTx('readonly', (st) => st.getAll())).filter((r) => !r.sent).sort((a, b) => a.at - b.at);
+    for (const r of recs) {
+      if (!(await sendRecord(r))) break;
+      await actTx('readwrite', (st) => st.put(Object.assign({}, r, { sent: 1 })));
+    }
+  } catch (e) { console.error(e); }
+  flushing = false;
+}
+purgeActivity().then(flushActivity).catch(() => {});
+setInterval(() => { purgeActivity().then(flushActivity).catch(() => {}); }, 5 * 60 * 1000);
+window.addEventListener('online', () => flushActivity());
+
+// owner side: read everyone's records
+let curTab = 'convert';
+function setTab(t) {
+  if (!master) t = 'convert';
+  curTab = t;
+  $('otabs').hidden = !master;
+  for (const b of $('otabs').querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
+  for (const e of document.querySelectorAll('.tconv')) e.hidden = t !== 'convert';
+  $('owner').hidden = !(master && t === 'keys');
+  $('activity').hidden = !(master && t === 'activity');
+  if (master && t === 'activity') loadActivity();
+}
+for (const b of $('otabs').querySelectorAll('button')) b.addEventListener('click', () => setTab(b.dataset.tab));
+[$('tray'), document.querySelector('fieldset.opts'), document.querySelector('details.more'), document.querySelector('section.stored'), jobsEl, document.querySelector('p.foot')].forEach((e) => e && e.classList.add('tconv'));
+async function ownerActKeys() {
+  if (master.actKeys) return master.actKeys;
+  const p = periodNow(), named = [], spare = [];
+  for (let i = 0; i < master.vault.slots.length; i++) {
+    const slot = master.vault.slots[i];
+    let sk = null;
+    for (const q of [p, p - 1, p + 1]) if (!sk && slot.keys[q]) sk = await secretFor(slot.keys[q], q);
+    if (sk) (slotName(i) ? named : spare).push({ i, key: await actKey(sk) });
+  }
+  return (master.actKeys = named.concat(spare));
+}
+const actWho = (i) => slotName(i) || 'Spare key ' + (i + 1);
+async function readRecord(r, keys) {
+  const iv = b64d(r.iv), c = b64d(r.c);
+  for (const k of keys) {
+    try { return Object.assign(JSON.parse(new TextDecoder().decode(await subtle.decrypt({ name: 'AES-GCM', iv }, k.key, c))), { slot: k.i }); } catch (e) {}
+  }
+  return null;
+}
+async function fetchRemote(since) {
+  const body = { structuredQuery: {
+    from: [{ collectionId: ACT_COLL }],
+    where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN_OR_EQUAL', value: { timestampValue: new Date(since).toISOString() } } },
+    orderBy: [{ field: { fieldPath: 'at' }, direction: 'DESCENDING' }],
+    limit: 2000,
+  } };
+  const res = await fetch(fsUrl(':runQuery'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return (await res.json()).filter((x) => x.document).map((x) => {
+    const f = x.document.fields || {};
+    return { id: x.document.name.split('/').pop(), iv: f.iv && f.iv.stringValue, c: f.c && f.c.stringValue, server: f.at && f.at.timestampValue ? Date.parse(f.at.timestampValue) : null };
+  }).filter((r) => r.iv && r.c);
+}
+const KIND = { add: 'Added', reopen: 'Reopened from stored scripts', save: 'Saved', print: 'Opened to print', failed: 'Tried to add (couldn’t be opened)' };
+function actDetails(ev) {
+  const bits = [];
+  if (ev.kind === 'save' || ev.kind === 'print') {
+    if (ev.printed != null && ev.of) bits.push(ev.printed < ev.of ? ev.printed + ' of ' + ev.of + ' pages' : plural(ev.of, 'page'));
+    if (ev.perSheet > 1) bits.push(plural(ev.sheets, 'sheet'), ev.perSheet + ' per sheet');
+    if (ev.larger) bits.push('larger print');
+    if (ev.notes) bits.push('notes column');
+  } else {
+    if (!(ev.summary && ev.summary.startsWith(ev.type))) bits.push(ev.type);
+    if (ev.summary) bits.push(ev.summary);
+    else { if (ev.pages) bits.push(plural(ev.pages, ev.type === 'PowerPoint' ? 'slide' : 'page')); if (ev.size) bits.push(fmtSize(ev.size)); }
+  }
+  if (ev.app) bits.push(ev.app);
+  return bits.join(' · ');
+}
+let actSeq = 0;
+async function loadActivity() {
+  const seq = ++actSeq;
+  const list = $('alist'), sum = $('asum');
+  if (!list.childNodes.length) list.append(el('p', 'aempty', 'Loading…'));
+  const keys = await ownerActKeys();
+  // people to choose from: everyone with a name, including anyone removed
+  const whoSel = $('awho'), keepWho = whoSel.value;
+  whoSel.length = 1;
+  for (const k of keys) if (slotName(k.i)) { const o = el('option', null, actWho(k.i) + (slotLive(k.i) ? '' : ' (removed)')); o.value = String(k.i); whoSel.append(o); }
+  whoSel.value = [...whoSel.options].some((o) => o.value === keepWho) ? keepWho : 'all';
+  const days = +$('adays').value;
+  const now = new Date();
+  const since = days === 1 ? new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() : Date.now() - days * DAY;
+  const recs = new Map();
+  let src;
+  if (ACTIVITY) {
+    try { for (const r of await fetchRemote(since)) recs.set(r.id, r); src = 'From every Mac'; }
+    catch (e) { console.error(e); src = 'Couldn’t reach the online records, so this shows this Mac only'; }
+  } else src = 'This Mac only: online records aren’t switched on yet';
+  try { for (const r of await actTx('readonly', (st) => st.getAll())) if (!recs.has(r.id)) recs.set(r.id, r); } catch (e) {}
+  const evs = [];
+  for (const r of recs.values()) {
+    const ev = await readRecord(r, keys);
+    if (!ev) continue;
+    if (r.server) ev.at = r.server;
+    if (ev.at >= since && (whoSel.value === 'all' || String(ev.slot) === whoSel.value)) evs.push(ev);
+  }
+  if (seq !== actSeq) return;
+  evs.sort((a, b) => b.at - a.at);
+  $('asrc').textContent = src;
+  // totals per person
+  sum.textContent = '';
+  const per = new Map();
+  for (const ev of evs) {
+    const t = per.get(ev.slot) || { add: 0, save: 0, print: 0, last: 0 };
+    if (ev.kind === 'add' || ev.kind === 'reopen') t.add++; else if (ev.kind === 'save') t.save++; else if (ev.kind === 'print') t.print++;
+    t.last = Math.max(t.last, ev.at);
+    per.set(ev.slot, t);
+  }
+  for (const [slot, t] of per) {
+    const card = el('div');
+    card.append(el('b', null, actWho(slot)), el('span', null, plural(t.add, 'file') + ' added · ' + t.save + ' saved · ' + t.print + ' opened to print'),
+      el('span', null, 'Last active ' + new Date(t.last).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })));
+    sum.append(card);
+  }
+  // the log, newest first, by day
+  list.textContent = '';
+  if (!evs.length) { list.append(el('p', 'aempty', 'Nothing in this period.')); return; }
+  let day = '';
+  for (const ev of evs) {
+    const d = new Date(ev.at);
+    const dl = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+    if (dl !== day) { day = dl; list.append(el('h3', 'aday', dl)); }
+    const row = el('div', 'arow');
+    const tm = el('time', null, d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
+    tm.dateTime = d.toISOString();
+    const what = el('div', 'what');
+    const head = el('b', null, ev.kind === 'save' ? 'Saved as ' + ev.as + ': ' : (KIND[ev.kind] || ev.kind) + ': ');
+    what.append(head, el('span', 'fn', ev.file), el('span', 'd', actDetails(ev)));
+    row.append(tm, el('span', 'who', actWho(ev.slot)), what);
+    list.append(row);
+  }
+}
+$('arefresh').addEventListener('click', () => loadActivity());
+$('awho').addEventListener('change', () => loadActivity());
+$('adays').addEventListener('change', () => loadActivity());
+
 // stay unlocked for the rest of this fortnight on this device
 (async () => {
   try {
@@ -23519,7 +23774,7 @@ function buildCard(job) {
     job.prBtn.type = 'button';
     job.prBtn.disabled = true;
     job.prBtn.addEventListener('click', async () => {
-      try { const f = await buildFinal(job); if (!f) return; await window.inkDesktop.openForPrint(outName(job.name), f); showMsg(job, 'Opened in Preview. Press ⌘P there to print.', false); }
+      try { const f = await buildFinal(job); if (!f) return; await window.inkDesktop.openForPrint(outName(job.name), f); showMsg(job, 'Opened in Preview. Press ⌘P there to print.', false); logEvent('print', job, layoutOf(job, 'pdf')); }
       catch (e) { showMsg(job, 'Couldn’t open the file for printing. Use Save PDF instead.', true); }
     });
     btns.append(job.prBtn);
@@ -23583,11 +23838,14 @@ async function runJob(job) {
       if (s.fills + s.bg) bits.push(plural(s.fills + s.bg, 'coloured area') + ' removed');
       bits.push('all text black');
       job.statEl.textContent = bits.join(' · ');
+      job.npages = s.slides || null;
+      logOnce(job, bits.join(' · '));
       fill.style.width = '100%';
       job.dlBtn.disabled = false;
     } catch (e) {
       if (run !== job.run) return;
       console.error(e);
+      logOnce(job, null);
       job.statEl.textContent = '';
       job.warnEl.textContent = 'This file couldn’t be opened. It may be password-protected or damaged.';
       fill.style.width = '0%';
@@ -23611,6 +23869,8 @@ async function runJob(job) {
     if (s.scannedPages.length) warns.push((s.scannedPages.length === 1 ? 'Page ' : 'Pages ') + s.scannedPages.slice(0, 8).join(', ') + (s.scannedPages.length > 8 ? '…' : '') + ' look like scans and will print blank. Untick “Remove pictures” for this file.');
     warns.push(...new Set(s.warnings));
     job.warnEl.textContent = warns.join(' ');
+    job.npages = s.pages;
+    logOnce(job, bits.join(' · '));
     fill.style.width = '100%';
     job.dlBtn.disabled = false;
     if (job.prBtn) job.prBtn.disabled = false;
@@ -23621,6 +23881,7 @@ async function runJob(job) {
     job.warnEl.textContent = e && e.code === 'ENCRYPTED' ? e.message : 'This file could not be converted. It may be damaged or not a real PDF.';
     fill.style.width = '0%';
     console.error(e);
+    logOnce(job, null);
   }
 }
 
@@ -24232,6 +24493,7 @@ async function save(job) {
     try {
       const where = await window.inkDesktop.save(name, data);
       showMsg(job, 'Saved to your Downloads folder as “' + where.name + '”.', false);
+      logEvent('save', job, layoutOf(job, fmt));
       const show = el('button', 'linkbtn', 'Show in Finder'); show.type = 'button';
       show.addEventListener('click', () => window.inkDesktop.reveal(where.path));
       job.msgEl.append(' ', show);
@@ -24244,6 +24506,7 @@ async function save(job) {
       await w.write(new Blob([data], { type: FMT[fmt].mime }));
       await w.close();
       showMsg(job, 'Saved “' + handle.name + '”.' + after, false);
+      logEvent('save', job, layoutOf(job, fmt));
     } catch (e) { console.error(e); showMsg(job, 'Couldn’t save the file there. Try another folder.', true); }
     return;
   }
@@ -24255,6 +24518,7 @@ async function save(job) {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     showMsg(job, 'Saved “' + name + '” to your Downloads folder.' + after, false);
+    logEvent('save', job, layoutOf(job, fmt));
     return;
   }
   if (!downloads) {
@@ -24264,6 +24528,7 @@ async function save(job) {
   try {
     await downloads.save({ filename: name, data: new Blob([data], { type: FMT[fmt].mime }) });
     showMsg(job, 'Saved “' + name + '”.' + after, false);
+    logEvent('save', job, layoutOf(job, fmt));
   } catch (e) {
     const c = e && e.code;
     if (c === 'declined') return;
@@ -24320,7 +24585,7 @@ const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => jo
 ro.observe(jobsEl);
 
 // version + self-update (Mac app)
-const APP_VERSION = 6;
+const APP_VERSION = 7;
 {
   const ver = $('ver');
   ver.append(el('span', null, 'Ink Saver version ' + APP_VERSION));

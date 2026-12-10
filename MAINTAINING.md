@@ -37,3 +37,11 @@ Keys change every 14 days from Monday 7 December 2026 (UTC), 78 fortnights ahead
 - The app shows "by Rio Thind", a © 2026 Rio Thind line and an "Open-source software" list (in `src/app.html`). Keep the list in step with the libraries `build.py` bundles, and update the year when it changes.
 - `LICENSE` is Rio's all-rights-reserved notice. `THIRD-PARTY-NOTICES.md` holds the full licence texts of the bundled libraries; `third-party/LICENSES.chromium.html` comes from the Electron download.
 - Next time the Mac app itself is rebuilt: set `NSHumanReadableCopyright` to "© 2026 Rio Thind. All rights reserved." in the app's Info.plist (shown in the About window), and copy Electron's `LICENSE` and `LICENSES.chromium.html` into `Contents/Resources/`.
+
+## Activity (owner's Activity tab)
+
+- Every add, reopen, save and "Open to print" makes a small record: file name, type, pages, size, what was removed, the print layout and the time. Never the file. Each record is encrypted with AES-GCM using a key made from that person's slot secret (`sha256("ink-activity|" + secretHex)`), so only the owner login, which can rebuild every slot's secret from the vault, can read it.
+- Records are kept on each Mac (IndexedDB store `activity`, 90 days) and, when `ACTIVITY` is set in `src/app.html` (`/*ACTIVITY*/null` → `{ base: 'https://firestore.googleapis.com/v1', project: '<project id>', apiKey: '<web API key>' }`), sent to Cloud Firestore, collection `inksaver_activity`, as `{ v: 1, iv, c, at: server time }`. Unsent records wait on the Mac and go when it's next online.
+- The Firestore security rules are in `firebase/firestore.rules` (create in that exact shape only, list allowed, no updates or deletes). The project ID and web API key are not secrets; the rules are what protect the data.
+- `src/tools/mockfs.js` is a local stand-in for the two Firestore calls, with the same checks as the rules, for testing.
+- Everyone sees a line under the title saying Rio can see a list of what they add, save and print. Keep that line if this changes.

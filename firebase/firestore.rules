@@ -1,0 +1,18 @@
+rules_version = '2';
+// Ink Saver activity records. Each record is encrypted inside the app with the person's own key,
+// so the database only ever holds scrambled text plus the server's time stamp.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /inksaver_activity/{id} {
+      // anyone using Ink Saver may add a record, in exactly this shape, stamped with the server's time
+      allow create: if request.resource.data.keys().hasOnly(['v', 'iv', 'c', 'at'])
+        && request.resource.data.v == 1
+        && request.resource.data.iv is string && request.resource.data.iv.size() <= 40
+        && request.resource.data.c is string && request.resource.data.c.size() < 6000
+        && request.resource.data.at == request.time;
+      // records can be listed (they can only be read with the owner login); nobody can change or delete them
+      allow read: if true;
+      allow update, delete: if false;
+    }
+  }
+}
