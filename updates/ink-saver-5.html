@@ -33,11 +33,13 @@ button{min-height:44px;border-radius:10px;cursor:pointer}
 .head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:22px}
 .head h1{font-size:clamp(34px,5vw,50px)}
 .head p{margin:8px 0 0;max-width:62ch;color:var(--mute)}
+.head p.by{margin:4px 0 0;color:var(--ink);font-weight:600}
 .install{display:none;background:none;border:1px solid var(--line);color:var(--ink);padding:0 16px}
 </style>
 <header class="head">
   <div>
     <h1>Ink Saver</h1>
+    <p class="by">by Rio Thind</p>
     <p>Turns coloured text black and removes pictures and coloured backgrounds from PDFs, Word documents and PowerPoint decks, so the printer only uses black ink. Text stays exactly where it was, in the same font and size. Your files never leave this device.</p>
   </div>
   <button class="install" id="install" type="button">Install as an app</button>
@@ -251,6 +253,28 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 <p class="foot">Tip: for the surest saving, also pick “Black and white” or “Greyscale” in your printer’s print settings. Scanned documents (photos of pages) are pictures throughout, so untick “Remove pictures” for those.</p>
 </div>
 <p class="ver" id="ver"></p>
+<style>
+.legal{margin-top:10px;color:var(--mute);font-size:14px;max-width:70ch}
+.legal p{margin:0 0 6px}
+.legal summary{cursor:pointer;min-height:32px;display:inline-flex;align-items:center}
+.legal ul{margin:6px 0 0;padding-left:20px}
+.legal a{color:var(--ink)}
+</style>
+<div class="legal">
+  <p>© 2026 Rio Thind. All rights reserved. Ink Saver, its design and its code belong to Rio Thind and may not be copied or redistributed without permission.</p>
+  <details>
+    <summary>Open-source software in Ink Saver</summary>
+    <ul>
+      <li>pdf-lib 1.17.1: MIT licence, © 2019 Andrew Dillon</li>
+      <li>PDF.js 3.11.174: Apache License 2.0, © Mozilla Foundation</li>
+      <li>JSZip 3.10.1: MIT licence, © 2009–2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso</li>
+      <li>PptxGenJS 3.12.0: MIT licence, © 2015–2022 Brent Ely</li>
+      <li>docx 9.5.1: MIT licence, © 2016 Dolan Miu</li>
+      <li>Electron (Mac app): MIT licence, © Electron contributors and © 2013–2020 GitHub Inc.; includes Chromium, under its own open-source licences</li>
+    </ul>
+    <p style="margin-top:6px">Full licence texts: <a href="https://github.com/riothind-maker/ink-saver/blob/main/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">github.com/riothind-maker/ink-saver</a></p>
+  </details>
+</div>
 </div>
 
 <script>
@@ -24197,7 +24221,7 @@ const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => jo
 ro.observe(jobsEl);
 
 // version + self-update (Mac app)
-const APP_VERSION = 4;
+const APP_VERSION = 5;
 {
   const ver = $('ver');
   ver.append(el('span', null, 'Ink Saver version ' + APP_VERSION));

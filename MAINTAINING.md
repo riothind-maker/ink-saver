@@ -31,3 +31,9 @@ Signatures made on Linux with `rcodesign` are accepted by `codesign --verify` bu
 ## Keys
 
 Keys change every 14 days from Monday 7 December 2026 (UTC), 78 fortnights ahead. There are 40 slots: Rio, Paul, Ruby and spares the owner can name from the app. Adding names everywhere at once means updating the vault in `keys_table.json` (`keys.py build`) and shipping an update.
+
+## Ownership notices
+
+- The app shows "by Rio Thind", a © 2026 Rio Thind line and an "Open-source software" list (in `src/app.html`). Keep the list in step with the libraries `build.py` bundles, and update the year when it changes.
+- `LICENSE` is Rio's all-rights-reserved notice. `THIRD-PARTY-NOTICES.md` holds the full licence texts of the bundled libraries; `third-party/LICENSES.chromium.html` comes from the Electron download.
+- Next time the Mac app itself is rebuilt: set `NSHumanReadableCopyright` to "© 2026 Rio Thind. All rights reserved." in the app's Info.plist (shown in the About window), and copy Electron's `LICENSE` and `LICENSES.chromium.html` into `Contents/Resources/`.

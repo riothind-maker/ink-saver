@@ -1,5 +1,7 @@
 # Ink Saver
 
+By Rio Thind.
+
 Ink Saver gets PDFs, Word documents and PowerPoint decks ready for cheap printing. It turns all coloured text black, removes photos and coloured backgrounds, and keeps every word exactly where it was, in the same font and size. Titles and logos that are pictures are kept, in black.
 
 PDFs can be saved as PDF, Word or PowerPoint. Word and PowerPoint files are saved back in their own format.
@@ -30,3 +32,7 @@ Prefer not to install anything? Use the [online version](https://claude.ai/artif
 - PDFs are converted on your own computer and are never uploaded.
 - Scripts you add are kept, encrypted with your key, on your own computer for 14 days and then deleted automatically.
 - Updates are digitally signed; the app ignores anything that isn't.
+
+## Ownership
+
+© 2026 Rio Thind. All rights reserved. Ink Saver is owned by Rio Thind; see [LICENSE](LICENSE). It includes open-source software by other authors, used under their own licences: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

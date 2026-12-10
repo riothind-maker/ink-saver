@@ -1,8 +1,8 @@
 {
- "version": 4,
- "file": "ink-saver-4.html",
- "sha256": "190829811a7cb6f44a65e2bbcc6b7c796d086e945fd6a0189b41b9f6c6be1fd5",
+ "version": 5,
+ "file": "ink-saver-5.html",
+ "sha256": "757bdbfe81221975c2659fdea22c133b93388dd2666d39c2b382e150b336a48a",
  "minShell": 2,
- "notes": "Fit 2 or 4 slides on each sheet of paper, pick which pages to print (blank pages are left out automatically), and keep logos in Word and PowerPoint files.",
- "sig": "azy87e6xjOZfmeX1fF8yR6fOUw3b37bRnKLF9omfFqnARV0JcHk70Tx/S+YaYQZANNNSPga2e/4lDsAi+pfbBw=="
+ "notes": "Shows Rio Thind as the owner, with copyright and open-source notices.",
+ "sig": "Rhbq4sn1+iX2oBbSs3JIg6/ZJVyH49W4QF0ehug4CAiJFs8TIh50AERxMzLN+Kyqhjyg6E+TDtIlya8RTel0Dg=="
 }
