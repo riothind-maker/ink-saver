@@ -1,8 +1,8 @@
 {
- "version": 3,
- "file": "ink-saver-3.html",
- "sha256": "b212001b0d2b3a3ce8008bd65f9cffe09179eb2b1a4619dfddccec6dd61c6401",
+ "version": 4,
+ "file": "ink-saver-4.html",
+ "sha256": "190829811a7cb6f44a65e2bbcc6b7c796d086e945fd6a0189b41b9f6c6be1fd5",
  "minShell": 2,
- "notes": "Save PDFs as Word or PowerPoint, and clean up Word and PowerPoint files too.",
- "sig": "qNZwJCoTMgICmgBIOYd9iHcCEotoiG/hIzEEH+paFFrGadsmempYtF+4s7dLBE7PXhqENu5MWnzefODI82HqCQ=="
+ "notes": "Fit 2 or 4 slides on each sheet of paper, pick which pages to print (blank pages are left out automatically), and keep logos in Word and PowerPoint files.",
+ "sig": "azy87e6xjOZfmeX1fF8yR6fOUw3b37bRnKLF9omfFqnARV0JcHk70Tx/S+YaYQZANNNSPga2e/4lDsAi+pfbBw=="
 }

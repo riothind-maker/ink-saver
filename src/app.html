@@ -164,6 +164,13 @@ button{min-height:44px;border-radius:10px;cursor:pointer}
 .opt small{display:block;color:var(--mute);font-size:14px}
 .opt.sub{margin-left:30px}.opt.dim{opacity:.45}
 details.more{margin-top:4px;color:var(--mute);font-size:15px}
+.nup{flex-wrap:wrap;align-items:center;gap:10px 14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:grid;place-items:center;min-width:48px;min-height:44px;padding:0 10px;font-weight:600}
+.seg input:checked+span{background:var(--ink);color:var(--bg)}
+.seg input:focus-visible+span{outline:3px solid var(--mag);outline-offset:-3px}
 details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 </style>
 <fieldset class="opts">
@@ -173,6 +180,11 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
     <label class="opt sub"><input type="checkbox" id="optGfx" checked><span>Keep lettering and logos that are pictures, in black<small>For titles or logos saved as images, so they don’t disappear.</small></span></label>
   </div>
   <label class="opt"><input type="checkbox" id="optBg" checked><span>Remove coloured backgrounds and boxes<small>Thin lines, table borders and vector logos stay, in black.</small></span></label>
+  <div class="opt nup"><span>Pages per sheet of paper<small>Fit 2 or 4 slides on each A4 sheet to save paper (PDFs).</small></span>
+    <div class="seg" role="radiogroup" aria-label="Pages per sheet of paper">
+      <label><input type="radio" name="nup" value="1" checked><span>1</span></label><label><input type="radio" name="nup" value="2"><span>2</span></label><label><input type="radio" name="nup" value="4"><span>4</span></label>
+    </div>
+  </div>
 </fieldset>
 <details class="more">
   <summary>More settings</summary>
@@ -219,6 +231,16 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 .pager{display:flex;gap:10px;align-items:center;justify-content:center;padding:0 18px 16px;background:var(--panel)}
 .pager button{background:var(--bg);color:var(--ink);border:1px solid var(--line);width:44px}
 .pager span{min-width:7em;text-align:center;font-size:15px;white-space:nowrap}
+.thumbs{display:flex;gap:10px;overflow-x:auto;padding:4px 18px 16px;background:var(--panel)}
+.thumbs:empty{display:none}
+.thumb{flex:none;display:grid;gap:6px;justify-items:center;font-size:13px;color:var(--mute)}
+.thumb button{padding:0;border:2px solid transparent;border-radius:6px;background:#fff;min-height:0;line-height:0}
+.thumb.cur button{border-color:var(--mag)}
+.thumb canvas{display:block;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.thumb.off canvas{opacity:.3}
+.thumb label{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}
+.thumb input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
+.sheets{color:var(--ink);font-size:15px;margin-top:2px}
 .bar{height:4px;background:var(--line)}.bar i{display:block;height:100%;width:0;background:var(--mag);transition:width .2s}
 .msg{padding:14px 18px;font-size:15px}
 .err{color:var(--mag)}
@@ -598,7 +620,8 @@ function buildCard(job) {
   info.append(el('h3', null, job.name));
   job.statEl = el('div', 'stat', 'Reading…');
   job.warnEl = el('div', 'warn');
-  info.append(job.statEl, job.warnEl);
+  job.sheetsEl = el('div', 'sheets');
+  info.append(job.statEl, job.sheetsEl, job.warnEl);
   job.fmtSel = el('select', 'fmt');
   for (const [v, t] of [['pdf', 'PDF'], ['docx', 'Word'], ['pptx', 'PowerPoint']]) { const o = el('option', null, t); o.value = v; job.fmtSel.append(o); }
   try { const f = localStorage.getItem('inksaver-fmt'); if (f && FMT[f]) job.fmtSel.value = f; } catch (e) {}
@@ -615,7 +638,7 @@ function buildCard(job) {
     job.prBtn.type = 'button';
     job.prBtn.disabled = true;
     job.prBtn.addEventListener('click', async () => {
-      try { await window.inkDesktop.openForPrint(outName(job.name), job.out); showMsg(job, 'Opened in Preview. Press ⌘P there to print.', false); }
+      try { const f = await buildFinal(job); if (!f) return; await window.inkDesktop.openForPrint(outName(job.name), f); showMsg(job, 'Opened in Preview. Press ⌘P there to print.', false); }
       catch (e) { showMsg(job, 'Couldn’t open the file for printing. Use Save PDF instead.', true); }
     });
     btns.append(job.prBtn);
@@ -626,17 +649,18 @@ function buildCard(job) {
   const proof = el('div', 'proof');
   const mk = (label) => {
     const fig = el('figure');
-    fig.append(el('figcaption', null, label));
+    const cap = el('figcaption', null, label);
+    fig.append(cap);
     const sheet = el('div', 'sheet');
     const cv = el('canvas');
     const w = el('span', 'wait', 'Drawing page…');
     sheet.append(cv, w);
     fig.append(sheet);
     proof.append(fig);
-    return { cv, w };
+    return { cv, w, cap };
   };
   job.before = mk('Before');
-  job.after = mk('After — what will print');
+  job.after = mk('After: what will print');
   const pager = el('div', 'pager');
   const prev = el('button', null, '‹'); prev.type = 'button'; prev.setAttribute('aria-label', 'Previous page');
   const next = el('button', null, '›'); next.type = 'button'; next.setAttribute('aria-label', 'Next page');
@@ -646,9 +670,11 @@ function buildCard(job) {
   pager.append(prev, job.pageEl, next);
   job.msgEl = el('div', 'msg');
   job.msgEl.hidden = true;
-  card.append(head, job.bar, proof, pager, job.msgEl);
+  job.thumbsEl = el('div', 'thumbs');
+  job.thumbsEl.setAttribute('aria-label', 'Pages to print');
+  card.append(head, job.bar, proof, pager, job.thumbsEl, job.msgEl);
   if (job.kind !== 'pdf') {
-    proof.hidden = true; pager.hidden = true;
+    proof.hidden = true; pager.hidden = true; job.thumbsEl.hidden = true;
     card.insertBefore(el('p', 'msg', 'There’s no preview for ' + FMT[job.kind].label + ' files: save it and open it in ' + FMT[job.kind].label + ' to check it.'), job.msgEl);
   }
   card.tabIndex = -1;
@@ -672,6 +698,7 @@ async function runJob(job) {
       const s = res.stats;
       const bits = [job.kind === 'pptx' ? plural(s.slides, 'slide') : 'Word document'];
       if (s.pics) bits.push(plural(s.pics, 'picture') + ' removed');
+      if (s.logos) bits.push((s.logos === 1 ? '1 logo' : s.logos + ' logos') + ' kept in black');
       if (s.fills + s.bg) bits.push(plural(s.fills + s.bg, 'coloured area') + ' removed');
       bits.push('all text black');
       job.statEl.textContent = bits.join(' · ');
@@ -716,6 +743,98 @@ async function runJob(job) {
   }
 }
 
+let NUP = 1;
+const selectedPages = (job) => job.keep.map((k, i) => (k ? i : -1)).filter((i) => i >= 0);
+// the PDF that will actually print: chosen pages, laid out 1, 2 or 4 to an A4 sheet
+async function buildFinal(job) {
+  const sel = selectedPages(job);
+  const key = job.run + '|' + NUP + '|' + sel.join(',');
+  if (job.final && job.finalKey === key) return job.final;
+  if (!sel.length) { job.final = null; job.finalKey = key; return null; }
+  const src = await PDFLib.PDFDocument.load(job.out);
+  const out = await PDFLib.PDFDocument.create();
+  if (NUP === 1) {
+    if (sel.length === src.getPageCount()) { job.final = job.out; job.finalKey = key; return job.final; }
+    (await out.copyPages(src, sel)).forEach((p) => out.addPage(p));
+  } else {
+    const emb = await out.embedPages(sel.map((i) => src.getPage(i)));
+    const wide = emb[0].width >= emb[0].height;
+    const A4w = 595.28, A4h = 841.89;
+    const portrait = NUP === 2 ? wide : !wide;
+    const W = portrait ? A4w : A4h, H = portrait ? A4h : A4w;
+    const cols = NUP === 4 ? 2 : (wide ? 1 : 2), rows = NUP === 4 ? 2 : (wide ? 2 : 1);
+    const margin = 28, gap = 18;
+    const cw = (W - 2 * margin - (cols - 1) * gap) / cols, ch = (H - 2 * margin - (rows - 1) * gap) / rows;
+    for (let i = 0; i < emb.length; i += NUP) {
+      const sheet = out.addPage([W, H]);
+      for (let k = 0; k < NUP && i + k < emb.length; k++) {
+        const e = emb[i + k], sc = Math.min(cw / e.width, ch / e.height);
+        const w = e.width * sc, h = e.height * sc, c = k % cols, r = Math.floor(k / cols);
+        const x = margin + c * (cw + gap) + (cw - w) / 2, y = H - margin - (r + 1) * ch - r * gap + (ch - h) / 2;
+        sheet.drawPage(e, { x, y, width: w, height: h });
+        sheet.drawRectangle({ x, y, width: w, height: h, borderColor: PDFLib.grayscale(0.6), borderWidth: 0.5 });
+      }
+    }
+  }
+  job.final = await out.save();
+  job.finalKey = key;
+  return job.final;
+}
+async function refreshFinal(job) {
+  const sel = selectedPages(job);
+  const sheets = Math.ceil(sel.length / NUP);
+  job.sheetsEl.textContent = !sel.length ? 'No pages ticked: tick at least one page to save or print.'
+    : 'Prints on ' + plural(sheets, 'sheet') + ' of paper' + (sheets < job.pages ? ' instead of ' + job.pages : '') + '.';
+  job.dlBtn.disabled = !sel.length;
+  if (job.prBtn) job.prBtn.disabled = !sel.length;
+  if (!sel.length) { await draw(job); return; }
+  const bytes = await buildFinal(job);
+  if (job.docFKey !== job.finalKey) {
+    const old = job.docF;
+    job.docF = bytes === job.out ? job.docB : await loadDoc(bytes.slice());
+    job.docFKey = job.finalKey;
+    if (old && old !== job.docB && old !== job.docF) old.destroy().catch(() => {});
+  }
+  await draw(job);
+}
+// small page pictures with a tick each; blank pages start unticked
+async function buildThumbs(job) {
+  const strip = job.thumbsEl;
+  strip.textContent = '';
+  const keepBefore = job.userKeep || {};
+  job.keep = []; job.blank = [];
+  for (let n = 1; n <= job.pages; n++) {
+    const page = await job.docB.getPage(n);
+    const vp1 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: 96 / Math.max(vp1.width, vp1.height) });
+    const cv = el('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+    await page.render({ canvasContext: cx, viewport: vp }).promise;
+    const px = cx.getImageData(0, 0, cv.width, cv.height).data;
+    let blank = true;
+    for (let i = 0; i < px.length; i += 4) if (px[i] < 230 || px[i + 1] < 230 || px[i + 2] < 230) { blank = false; break; }
+    const i0 = n - 1;
+    job.blank[i0] = blank;
+    job.keep[i0] = i0 in keepBefore ? keepBefore[i0] : !blank;
+    const item = el('div', 'thumb' + (job.keep[i0] ? '' : ' off'));
+    const go = el('button'); go.type = 'button'; go.setAttribute('aria-label', 'Show page ' + n); go.append(cv);
+    go.addEventListener('click', () => { job.page = n; draw(job); });
+    const lab = el('label');
+    const tick = el('input'); tick.type = 'checkbox'; tick.checked = job.keep[i0];
+    tick.setAttribute('aria-label', 'Print page ' + n);
+    tick.addEventListener('change', () => {
+      job.keep[i0] = tick.checked; job.userKeep = Object.assign(job.userKeep || {}, { [i0]: tick.checked });
+      item.classList.toggle('off', !tick.checked);
+      refreshFinal(job).catch((e) => console.error(e));
+    });
+    lab.append(tick, document.createTextNode(blank ? n + ' · blank' : String(n)));
+    item.append(go, lab);
+    strip.append(item);
+    page.cleanup();
+  }
+}
+
 async function openDocs(job) {
   if (!window.pdfjsLib) { job.before.w.textContent = job.after.w.textContent = 'Preview unavailable'; return; }
   try {
@@ -723,9 +842,13 @@ async function openDocs(job) {
     const old = job.docB;
     job.docB = await loadDoc(job.out.slice());
     if (old) old.destroy().catch(() => {});
+    if (job.docF && job.docF !== job.docB) job.docF.destroy().catch(() => {});
+    job.docF = null; job.docFKey = null; job.final = null;
+    if (job.pages !== job.docB.numPages) job.userKeep = {};
     job.pages = job.docB.numPages;
     job.page = Math.min(job.page, job.pages);
-    await draw(job);
+    await buildThumbs(job);
+    await refreshFinal(job);
   } catch (e) {
     console.error(e);
     job.before.w.textContent = job.after.w.textContent = 'Preview unavailable — the download still works';
@@ -755,7 +878,18 @@ async function renderInto(doc, n, slot) {
 async function draw(job) {
   job.pageEl.textContent = 'Page ' + job.page + ' of ' + job.pages;
   const n = job.page;
-  await Promise.all([renderInto(job.docA, n, job.before), renderInto(job.docB, n, job.after)]).catch((e) => console.error(e));
+  Array.from(job.thumbsEl.children).forEach((t, i) => t.classList.toggle('cur', i === n - 1));
+  const sel = job.keep ? selectedPages(job) : null;
+  let afterDoc = job.docB, afterPage = n;
+  if (sel && !job.keep[n - 1]) job.after.cap.textContent = 'After: this page is left out and won’t print';
+  else if (sel && job.docF) {
+    afterDoc = job.docF;
+    afterPage = Math.floor(sel.indexOf(n - 1) / NUP) + 1;
+    const sheets = Math.ceil(sel.length / NUP);
+    job.after.cap.textContent = NUP === 1 ? 'After: what will print' : 'After: sheet ' + afterPage + ' of ' + sheets + ', what will print';
+  } else job.after.cap.textContent = 'After: what will print';
+  job.after.cv.style.opacity = sel && !job.keep[n - 1] ? '0.3' : '';
+  await Promise.all([renderInto(job.docA, n, job.before), renderInto(afterDoc, afterPage, job.after)]).catch((e) => console.error(e));
 }
 
 function turn(job, d) {
@@ -789,13 +923,15 @@ function fontOf(fo, st) {
   return { family: fam, bold, italic };
 }
 // every page as: editable lines of text where they sit, plus a picture of everything else (lines, borders, logos)
-async function officeModel(job, step) {
+async function officeModel(job, step, sel) {
   setupPdfjs();
   const bgPdf = (await engine.process(job.out.slice(), { removeImages: false, removeBackgrounds: false, dropHiddenText: false, dropText: true })).bytes;
   const doc = await loadDoc(job.out.slice()), bgDoc = await loadDoc(bgPdf);
   const pages = [];
-  for (let n = 1; n <= doc.numPages; n++) {
-    step(n, doc.numPages);
+  const list = sel || Array.from({ length: doc.numPages }, (_, i) => i);
+  for (let li = 0; li < list.length; li++) {
+    const n = list[li] + 1;
+    step(li + 1, list.length);
     const page = await doc.getPage(n);
     const vp = page.getViewport({ scale: 1 });
     await page.getOperatorList(); // loads the fonts, so their names are known
@@ -949,8 +1085,72 @@ async function cleanOffice(bytes, kind, o) {
   const Z = useLib('lib-zip', 'JSZip');
   if (!Z) throw new Error('zip library missing');
   const zip = await Z.loadAsync(bytes);
-  const st = { text: 0, pics: 0, fills: 0, bg: 0, slides: 0 };
+  const st = { text: 0, pics: 0, logos: 0, fills: 0, bg: 0, slides: 0 };
   const parser = new DOMParser(), ser = new XMLSerializer();
+  // pictures: which file each one shows, and whether it is a logo/lettering to keep (in black)
+  const R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const SVG_NS = 'http://schemas.microsoft.com/office/drawing/2016/SVG/main';
+  const relCache = new Map(), logoCache = new Map();
+  const resolve = (dir, target) => {
+    if (target.startsWith('/')) return target.slice(1);
+    const out = [];
+    for (const p of dir.split('/').concat(target.split('/'))) { if (p === '..') out.pop(); else if (p && p !== '.') out.push(p); }
+    return out.join('/');
+  };
+  async function relsOf(part) {
+    if (relCache.has(part)) return relCache.get(part);
+    const dir = part.slice(0, part.lastIndexOf('/'));
+    const relPath = dir + '/_rels/' + part.slice(part.lastIndexOf('/') + 1) + '.rels';
+    const map = {};
+    if (zip.file(relPath)) {
+      const rd = parser.parseFromString(await zip.file(relPath).async('string'), 'application/xml');
+      for (const r of Array.from(rd.getElementsByTagName('Relationship'))) if (r.getAttribute('TargetMode') !== 'External') map[r.getAttribute('Id')] = resolve(dir, r.getAttribute('Target') || '');
+    }
+    relCache.set(part, map);
+    return map;
+  }
+  async function logoMedia(path) {
+    if (logoCache.has(path)) return logoCache.get(path);
+    let res = false;
+    try {
+      const f = zip.file(path);
+      if (f && /\.png$/i.test(path)) {
+        const bmp = await createImageBitmap(new Blob([await f.async('uint8array')], { type: 'image/png' }));
+        const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height;
+        const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0);
+        const img = cx.getImageData(0, 0, cv.width, cv.height), d = img.data;
+        const total = d.length / 4, step = Math.max(1, Math.floor(total / 160000));
+        let seen = 0, op = 0, sum = 0, sq = 0;
+        for (let i = 0; i < total; i += step) {
+          seen++;
+          if (d[i * 4 + 3] < 128) continue;
+          op++;
+          const L = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+          sum += L; sq += L * L;
+        }
+        if (op > 0 && op / seen <= 0.9) { const m = sum / op; res = Math.sqrt(Math.max(0, sq / op - m * m)) < 32; }
+        if (res) { // same shape, solid black
+          for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 0;
+          cx.putImageData(img, 0, 0);
+          zip.file(path, new Uint8Array(await (await new Promise((r) => cv.toBlob(r, 'image/png'))).arrayBuffer()));
+        }
+        if (bmp.close) bmp.close();
+      }
+    } catch (e) { res = false; }
+    logoCache.set(path, res);
+    return res;
+  }
+  async function keepAsLogo(part, picEl) {
+    const blip = picEl.getElementsByTagNameNS(NS.a, 'blip')[0];
+    const id = blip && blip.getAttributeNS(R_NS, 'embed');
+    const target = id && (await relsOf(part))[id];
+    if (!target || !(await logoMedia(target))) return false;
+    for (const ext of Array.from(blip.getElementsByTagNameNS(NS.a, 'ext'))) if (ext.getElementsByTagNameNS(SVG_NS, 'svgBlip').length) ext.remove();
+    const lst = kidsOf(blip, NS.a, ['extLst'])[0];
+    if (lst && !lst.children.length) lst.remove();
+    kidsOf(blip, NS.a, ['duotone', 'clrChange', 'clrRepl', 'biLevel', 'grayscl', 'tint', 'lum']).forEach((e) => e.remove());
+    return true;
+  }
   const names = Object.keys(zip.files);
   const read = async (n) => parser.parseFromString(await zip.file(n).async('string'), 'application/xml');
   const write = (n, doc) => zip.file(n, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + ser.serializeToString(doc).replace(/^<\?xml[^>]*\?>\s*/, ''));
@@ -967,7 +1167,10 @@ async function cleanOffice(bytes, kind, o) {
       if (doc.getElementsByTagName('parsererror').length) continue;
       if (/\/slides\//.test(n)) st.slides++;
       if (o.removeBackgrounds) for (const bg of allOf(doc, NS.p, 'bg')) { bg.remove(); if (/\/slides\//.test(n)) st.bg++; }
-      if (o.removeImages) for (const pic of allOf(doc, NS.p, 'pic')) { pic.remove(); st.pics++; }
+      if (o.removeImages) for (const pic of allOf(doc, NS.p, 'pic')) {
+        if (o.keepGraphics && await keepAsLogo(n, pic)) { st.logos++; continue; }
+        pic.remove(); st.pics++;
+      }
       if (o.removeBackgrounds) {
         cleanShapes(doc, allOf(doc, NS.p, 'spPr').concat(allOf(doc, NS.dsp, 'spPr')), area, minSide, st);
         for (const g of allOf(doc, NS.p, 'grpSpPr')) if (hasFill(g)) { setFill(g, aEl(doc, 'noFill'), ['xfrm']); st.fills++; }
@@ -999,7 +1202,12 @@ async function cleanOffice(bytes, kind, o) {
         cleanShapes(doc, allOf(doc, NS.wps, 'spPr'), 7772400 * 10058400, 7772400 * 0.004, st);
       }
       if (o.removeImages) {
-        for (const d of allOf(doc, NS.w, 'drawing')) if (d.getElementsByTagNameNS(NS.pic, 'pic').length) { d.remove(); st.pics++; }
+        for (const d of allOf(doc, NS.w, 'drawing')) {
+          const pics = d.getElementsByTagNameNS(NS.pic, 'pic');
+          if (!pics.length) continue;
+          if (o.keepGraphics && await keepAsLogo(n, pics[0])) { st.logos++; continue; }
+          d.remove(); st.pics++;
+        }
         for (const p of allOf(doc, NS.w, 'pict')) if (p.getElementsByTagNameNS(NS.v, 'imagedata').length) { p.remove(); st.pics++; }
       }
       blackText(doc, { text: 0 }); // text inside Word shapes and text boxes drawn with DrawingML
@@ -1023,22 +1231,29 @@ async function save(job) {
     catch (e) { if (e && e.name === 'AbortError') return; showMsg(job, 'Couldn’t open the Save window. Try again.', true); return; }
   }
   let data = job.out;
+  if (fmt === 'pdf' && job.kind === 'pdf' && job.keep) {
+    data = await buildFinal(job);
+    if (!data) { showMsg(job, 'Tick at least one page to save.', true); return; }
+  }
   if (fmt !== 'pdf' && job.kind === 'pdf') {
     const label = FMT[fmt].label;
     job.dlBtn.disabled = true;
     try {
       if (!useLib(fmt === 'docx' ? 'lib-docx' : 'lib-pptx', fmt === 'docx' ? 'docx' : 'PptxGenJS')) throw new Error('library missing');
-      const key = job.run + '|' + fmt;
+      const sel = job.keep ? selectedPages(job) : null;
+      if (sel && !sel.length) throw Object.assign(new Error('none'), { none: true });
+      const mkey = job.run + '|' + (sel ? sel.join(',') : 'all');
+      const key = mkey + '|' + fmt;
       if (!job.office || job.office.key !== key) {
         showMsg(job, 'Making the ' + label + ' file…', false);
-        if (!job.model || job.model.run !== job.run) job.model = { run: job.run, pages: await officeModel(job, (i, n) => showMsg(job, 'Making the ' + label + ' file… page ' + i + ' of ' + n, false)) };
+        if (!job.model || job.model.key !== mkey) job.model = { key: mkey, pages: await officeModel(job, (i, n) => showMsg(job, 'Making the ' + label + ' file… page ' + i + ' of ' + n, false), sel) };
         const blob = fmt === 'docx' ? await toDocx(job.model.pages) : await toPptx(job.model.pages);
         job.office = { key, bytes: new Uint8Array(await blob.arrayBuffer()) };
       }
       data = job.office.bytes;
     } catch (e) {
       console.error(e);
-      showMsg(job, 'Couldn’t make a ' + label + ' file from this PDF. Saving as PDF still works.', true);
+      showMsg(job, e && e.none ? 'Tick at least one page to save.' : 'Couldn’t make a ' + label + ' file from this PDF. Saving as PDF still works.', true);
       job.dlBtn.disabled = false;
       return;
     }
@@ -1100,6 +1315,18 @@ const tray = $('tray');
 tray.addEventListener('drop', (e) => addFiles([...(e.dataTransfer?.files || [])]));
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => { e.preventDefault(); if (!tray.contains(e.target)) addFiles([...(e.dataTransfer?.files || [])]); });
+
+// pages per sheet: no re-conversion needed, only the layout changes
+try { const v = +localStorage.getItem('inksaver-nup'); if ([1, 2, 4].includes(v)) NUP = v; } catch (e) {}
+for (const r of document.querySelectorAll('input[name=nup]')) {
+  r.checked = +r.value === NUP;
+  r.addEventListener('change', () => {
+    if (!r.checked) return;
+    NUP = +r.value;
+    try { localStorage.setItem('inksaver-nup', String(NUP)); } catch (e) {}
+    jobs.forEach((j) => { if (j.keep && j.out) refreshFinal(j).catch((e) => console.error(e)); });
+  });
+}
 
 // re-run every loaded file when a setting changes; remember settings
 const ids = ['optImg', 'optGfx', 'optBg', 'optHidden'];
