@@ -3,7 +3,11 @@ VER=int(sys.argv[1]) if len(sys.argv)>1 else 2
 s=open('app.html').read()
 eng=open('engine.js').read(); assert '</script' not in eng
 keys=open('keys_table.json').read().replace('<','\\u003c')
-hosted=s.replace('/*ENGINE*/',eng).replace('/*KEYS*/',keys).replace('/*APPVER*/0',str(VER))
+pptxlib=open('/home/claude/vend/node_modules/pptxgenjs/dist/pptxgen.bundle.js').read(); docxlib=open('/home/claude/vend/node_modules/docx/dist/index.iife.js').read()
+assert '</script' not in pptxlib+docxlib
+ziplib=open('/home/claude/vend/node_modules/jszip/dist/jszip.min.js').read()
+assert '</script' not in ziplib
+hosted=s.replace('/*ZIPLIB*/',ziplib).replace('/*PPTXLIB*/',pptxlib).replace('/*DOCXLIB*/',docxlib).replace('/*ENGINE*/',eng).replace('/*KEYS*/',keys).replace('/*APPVER*/0',str(VER))
 open('index.html','w').write(hosted)
 lib=open('/opt/npm-tools/node_modules/pdf-lib/dist/pdf-lib.min.js').read()
 pjs=open('/home/claude/vend/node_modules/pdfjs-dist/build/pdf.min.js').read()

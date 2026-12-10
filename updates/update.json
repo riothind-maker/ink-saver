@@ -1,8 +1,8 @@
 {
- "version": 2,
- "file": "ink-saver-2.html",
- "sha256": "eca89f68ab839bebdd895a006fc7fad91e61bfde76278b58a8d2ede3b60a6a7b",
+ "version": 3,
+ "file": "ink-saver-3.html",
+ "sha256": "b212001b0d2b3a3ce8008bd65f9cffe09179eb2b1a4619dfddccec6dd61c6401",
  "minShell": 2,
- "notes": "First version with automatic updates.",
- "sig": "Pd3Zyt1nOaE/9blkSu4m9MGzDwOSEcgkquKjhdx0i/DnGSJhsGsbKDM+eqeRYdDoLAt3ojHdJBdPnjaWLll/DA=="
+ "notes": "Save PDFs as Word or PowerPoint, and clean up Word and PowerPoint files too.",
+ "sig": "qNZwJCoTMgICmgBIOYd9iHcCEotoiG/hIzEEH+paFFrGadsmempYtF+4s7dLBE7PXhqENu5MWnzefODI82HqCQ=="
 }

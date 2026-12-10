@@ -1,6 +1,8 @@
 # Ink Saver
 
-Ink Saver gets PDFs ready for cheap printing. It turns all coloured text black, removes photos and coloured backgrounds, and keeps every word exactly where it was, in the same font and size. Titles and logos that are pictures are kept, in black.
+Ink Saver gets PDFs, Word documents and PowerPoint decks ready for cheap printing. It turns all coloured text black, removes photos and coloured backgrounds, and keeps every word exactly where it was, in the same font and size. Titles and logos that are pictures are kept, in black.
+
+PDFs can be saved as PDF, Word or PowerPoint. Word and PowerPoint files are saved back in their own format.
 
 You need a personal access key to use it. Keys change every two weeks: ask Rio for yours.
 

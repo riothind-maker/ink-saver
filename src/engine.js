@@ -635,6 +635,7 @@
               const visible = ts.mode !== 3 && ts.mode !== 7;
               if (visible) pageStats.visibleText++;
               texts.push({ item: items.length, order, box, visible, clips: ts.mode >= 4 });
+              if (o.dropText) break; // background-only copy for Word/PowerPoint export
               putRange(op.s, op.e); break;
             }
             // ---- path construction ----

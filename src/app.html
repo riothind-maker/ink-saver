@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ink Saver</title>
-<meta name="claude:search" content="Ink Saver is a PDF tool that gets documents ready for cheap printing: it turns every bit of coloured text black and removes pictures and coloured backgrounds, while the text keeps its exact position, font and size. Drop in one or more PDFs, compare before and after page by page, then download the printer-friendly copy. It opens with a personal access key that changes every two weeks, and keeps each person’s uploaded scripts encrypted on their device for 14 days. Also known as a printer-friendly PDF converter, toner saver or colour remover.">
+<meta name="claude:search" content="Ink Saver gets PDFs, Word documents and PowerPoint decks ready for cheap printing: it turns every bit of coloured text black and removes pictures and coloured backgrounds, while the text keeps its exact position, font and size. Drop in files, compare before and after, then save the printer-friendly copy as PDF, Word or PowerPoint. It opens with a personal access key that changes every two weeks, and keeps each person’s uploaded scripts encrypted on their device for 14 days. Also known as a printer-friendly PDF converter, toner saver or colour remover.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap">
 <style>
@@ -38,7 +38,7 @@ button{min-height:44px;border-radius:10px;cursor:pointer}
 <header class="head">
   <div>
     <h1>Ink Saver</h1>
-    <p>Turns coloured text black and removes pictures and coloured backgrounds from a PDF, so the printer only uses black ink. Text stays exactly where it was, in the same font and size. Your files never leave this device.</p>
+    <p>Turns coloured text black and removes pictures and coloured backgrounds from PDFs, Word documents and PowerPoint decks, so the printer only uses black ink. Text stays exactly where it was, in the same font and size. Your files never leave this device.</p>
   </div>
   <button class="install" id="install" type="button">Install as an app</button>
 </header>
@@ -131,6 +131,7 @@ button{min-height:44px;border-radius:10px;cursor:pointer}
 .tray p{margin:8px 0 16px;color:var(--mute)}
 .pick{background:var(--ink);color:var(--bg);border:0;padding:0 22px;font-weight:600}
 .tray input{position:absolute;width:1px;height:1px;opacity:0}
+.traymsg{margin:0 0 10px!important;color:var(--mag)!important;font-size:15px}.traymsg:empty{display:none}
 .dot{transition:transform .5s cubic-bezier(.5,0,.2,1)}
 .tray:hover .c{transform:translate(28px,22px)}.tray:hover .m{transform:translate(-28px,22px)}.tray:hover .y{transform:translate(0,-26px)}
 @media(max-width:600px){.tray{grid-template-columns:1fr;justify-items:center;text-align:center}}
@@ -147,11 +148,12 @@ button{min-height:44px;border-radius:10px;cursor:pointer}
     <circle cx="85" cy="70" r="11" fill="currentColor"/>
   </svg>
   <div>
-    <h2>Drop your PDFs here</h2>
+    <h2>Drop your PDFs, Word or PowerPoint files here</h2>
     <p>Or choose them from your computer. You can add several at once.</p>
-    <span class="pick" style="display:inline-flex;align-items:center;min-height:44px;border-radius:10px">Choose PDFs</span>
+    <p class="traymsg" id="traymsg" role="status"></p>
+    <span class="pick" style="display:inline-flex;align-items:center;min-height:44px;border-radius:10px">Choose files</span>
   </div>
-  <input id="file" type="file" accept="application/pdf,.pdf" multiple>
+  <input id="file" type="file" accept="application/pdf,.pdf,.docx,.pptx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple>
 </label>
 
 <style>
@@ -205,7 +207,9 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 .warn{color:var(--mag);font-size:15px;margin-top:4px}
 .dl{background:var(--ink);color:var(--bg);border:0;padding:0 20px;font-weight:600;white-space:nowrap}
 .dl:disabled{opacity:.4;cursor:default}
-.jbtns{display:flex;flex-wrap:wrap;gap:10px}.ghostdl{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.jbtns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.fmtlab{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute)}
+.fmt{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:16px inherit}.ghostdl{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .proof{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding:18px;background:var(--panel)}
 .proof figure{margin:0}
 .proof figcaption{font-size:14px;font-weight:600;margin-bottom:6px;color:var(--mute)}
@@ -230,6 +234,9 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script type="application/json" id="ink-keys">/*KEYS*/</script>
+<script type="text/plain" id="lib-pptx">/*PPTXLIB*/</script>
+<script type="text/plain" id="lib-docx">/*DOCXLIB*/</script>
+<script type="text/plain" id="lib-zip">/*ZIPLIB*/</script>
 <script>
 /*ENGINE*/
 </script>
@@ -275,14 +282,15 @@ const syncSub = () => { $('optGfx').disabled = !$('optImg').checked; $('optGfx')
 const fmtSize = (n) => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 function outName(name) {
-  const base = name.replace(/\.pdf$/i, '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() || 'document';
+  const base = name.replace(/\.(pdf|docx|pptx)$/i, '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() || 'document';
   return base + ' - ink saver.pdf';
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
+const kindOf = (name) => (/\.docx$/i.test(name) ? 'docx' : /\.pptx$/i.test(name) ? 'pptx' : 'pdf');
 function startJob(name, bytes) {
   setupPdfjs();
-  const job = { name, page: 1, run: 0, orig: bytes };
+  const job = { name, page: 1, run: 0, orig: bytes, kind: kindOf(name) };
   buildCard(job);
   jobs.unshift(job);
   jobsEl.prepend(job.card);
@@ -292,7 +300,9 @@ function startJob(name, bytes) {
 function addFiles(list) {
   if (!space) return;
   for (const f of list) {
-    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') continue;
+    if (/\.(doc|ppt)$/i.test(f.name)) { $('traymsg').textContent = 'Older .doc and .ppt files can’t be opened. Save “' + f.name + '” as .docx or .pptx first, then add it again.'; continue; }
+    if (!/\.(pdf|docx|pptx)$/i.test(f.name) && f.type !== 'application/pdf') { $('traymsg').textContent = '“' + f.name + '” isn’t a PDF, Word or PowerPoint file.'; continue; }
+    $('traymsg').textContent = '';
     f.arrayBuffer().then((buf) => {
       const bytes = new Uint8Array(buf);
       startJob(f.name, bytes);
@@ -589,12 +599,18 @@ function buildCard(job) {
   job.statEl = el('div', 'stat', 'Reading…');
   job.warnEl = el('div', 'warn');
   info.append(job.statEl, job.warnEl);
-  job.dlBtn = el('button', 'dl', window.inkDesktop ? 'Save PDF' : 'Download PDF');
+  job.fmtSel = el('select', 'fmt');
+  for (const [v, t] of [['pdf', 'PDF'], ['docx', 'Word'], ['pptx', 'PowerPoint']]) { const o = el('option', null, t); o.value = v; job.fmtSel.append(o); }
+  try { const f = localStorage.getItem('inksaver-fmt'); if (f && FMT[f]) job.fmtSel.value = f; } catch (e) {}
+  job.fmtSel.addEventListener('change', () => { try { localStorage.setItem('inksaver-fmt', job.fmtSel.value); } catch (e) {} });
+  if (job.kind !== 'pdf') { job.fmtSel.textContent = ''; const o = el('option', null, FMT[job.kind].label); o.value = job.kind; job.fmtSel.append(o); job.fmtSel.disabled = true; }
+  const fmtLab = el('label', 'fmtlab'); fmtLab.append('Save as', job.fmtSel);
+  job.dlBtn = el('button', 'dl', window.inkDesktop ? 'Save' : 'Download');
   job.dlBtn.type = 'button';
   job.dlBtn.disabled = true;
   job.dlBtn.addEventListener('click', () => save(job));
   const btns = el('div', 'jbtns');
-  if (window.inkDesktop) {
+  if (window.inkDesktop && job.kind === 'pdf') {
     job.prBtn = el('button', 'dl ghostdl', 'Open to print');
     job.prBtn.type = 'button';
     job.prBtn.disabled = true;
@@ -604,7 +620,7 @@ function buildCard(job) {
     });
     btns.append(job.prBtn);
   }
-  btns.append(job.dlBtn);
+  btns.append(fmtLab, job.dlBtn);
   head.append(info, btns);
   job.bar = el('div', 'bar'); job.bar.append(el('i'));
   const proof = el('div', 'proof');
@@ -631,6 +647,10 @@ function buildCard(job) {
   job.msgEl = el('div', 'msg');
   job.msgEl.hidden = true;
   card.append(head, job.bar, proof, pager, job.msgEl);
+  if (job.kind !== 'pdf') {
+    proof.hidden = true; pager.hidden = true;
+    card.insertBefore(el('p', 'msg', 'There’s no preview for ' + FMT[job.kind].label + ' files: save it and open it in ' + FMT[job.kind].label + ' to check it.'), job.msgEl);
+  }
   card.tabIndex = -1;
   card.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') turn(job, -1); if (e.key === 'ArrowRight') turn(job, 1); });
   job.card = card;
@@ -644,6 +664,28 @@ async function runJob(job) {
   job.statEl.textContent = 'Working…';
   const fill = job.bar.firstChild;
   fill.style.width = '0%';
+  if (job.kind !== 'pdf') {
+    try {
+      const res = await cleanOffice(job.orig.slice(), job.kind, opts());
+      if (run !== job.run) return;
+      job.out = res.bytes;
+      const s = res.stats;
+      const bits = [job.kind === 'pptx' ? plural(s.slides, 'slide') : 'Word document'];
+      if (s.pics) bits.push(plural(s.pics, 'picture') + ' removed');
+      if (s.fills + s.bg) bits.push(plural(s.fills + s.bg, 'coloured area') + ' removed');
+      bits.push('all text black');
+      job.statEl.textContent = bits.join(' · ');
+      fill.style.width = '100%';
+      job.dlBtn.disabled = false;
+    } catch (e) {
+      if (run !== job.run) return;
+      console.error(e);
+      job.statEl.textContent = '';
+      job.warnEl.textContent = 'This file couldn’t be opened. It may be password-protected or damaged.';
+      fill.style.width = '0%';
+    }
+    return;
+  }
   try {
     const res = await engine.process(job.orig.slice(), Object.assign(opts(), {
       onProgress: (i, n) => { if (run === job.run) { fill.style.width = Math.round((i / n) * 100) + '%'; job.statEl.textContent = 'Working… page ' + i + ' of ' + n; } },
@@ -722,13 +764,291 @@ function turn(job, d) {
   if (p !== job.page) { job.page = p; draw(job); }
 }
 
+// ---------- saving: PDF, Word or PowerPoint ----------
+const FMT = {
+  pdf: { ext: 'pdf', label: 'PDF', mime: 'application/pdf' },
+  docx: { ext: 'docx', label: 'Word', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+  pptx: { ext: 'pptx', label: 'PowerPoint', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' },
+};
+const nameFor = (job, f) => outName(job.name).replace(/\.pdf$/, '.' + FMT[f].ext);
+function useLib(id, global) {
+  if (!window[global]) { const src = document.getElementById(id); if (src && src.textContent.length > 100) { const sc = document.createElement('script'); sc.textContent = src.textContent; document.head.append(sc); } }
+  return window[global] || null;
+}
+function b64big(u) { let out = ''; for (let i = 0; i < u.length; i += 0x8000) out += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(out); }
+// a font's family, weight and slant from what the PDF says about it
+function fontOf(fo, st) {
+  let raw = ((fo && fo.name) || '').replace(/^[A-Z]{6}\+/, '');
+  const bold = !!(fo && (fo.bold || fo.black)) || /bold|black|heavy|semibold|demi/i.test(raw);
+  const italic = !!(fo && fo.italic) || /italic|oblique/i.test(raw);
+  let fam = raw.split(/[-,]/)[0].replace(/(PSMT|MT|PS)$/, '');
+  const known = { Arial: 'Arial', TimesNewRoman: 'Times New Roman', CourierNew: 'Courier New', Helvetica: 'Helvetica', HelveticaNeue: 'Helvetica Neue', GoogleSans: 'Google Sans', OpenSans: 'Open Sans' };
+  if (known[fam]) fam = known[fam];
+  else if (!fam || /^font[0-9a-f]*$/i.test(fam) || /^[A-Z]?\d/.test(fam)) fam = st && /serif/i.test(st.fontFamily || '') && !/sans/i.test(st.fontFamily || '') ? 'Times New Roman' : 'Arial'; // hidden font names (e.g. Keynote): a standard font
+  else fam = fam.replace(/([a-z])([A-Z])/g, '$1 $2');
+  return { family: fam, bold, italic };
+}
+// every page as: editable lines of text where they sit, plus a picture of everything else (lines, borders, logos)
+async function officeModel(job, step) {
+  setupPdfjs();
+  const bgPdf = (await engine.process(job.out.slice(), { removeImages: false, removeBackgrounds: false, dropHiddenText: false, dropText: true })).bytes;
+  const doc = await loadDoc(job.out.slice()), bgDoc = await loadDoc(bgPdf);
+  const pages = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    step(n, doc.numPages);
+    const page = await doc.getPage(n);
+    const vp = page.getViewport({ scale: 1 });
+    await page.getOperatorList(); // loads the fonts, so their names are known
+    const tc = await page.getTextContent();
+    const lines = [];
+    let cur = null;
+    for (const it of tc.items) {
+      if (typeof it.str !== 'string') continue;
+      const t = pdfjsLib.Util.transform(vp.transform, it.transform);
+      const size = Math.hypot(t[2], t[3]);
+      if (it.str === '' || !(size > 0.5)) { if (it.hasEOL && cur) { lines.push(cur); cur = null; } continue; }
+      const x = t[4], base = t[5], w = it.width;
+      let fo = null; try { fo = page.commonObjs.get(it.fontName); } catch (e) {}
+      const st = tc.styles[it.fontName] || {};
+      const asc = (fo && fo.ascent > 0.3 && fo.ascent < 1.5) ? fo.ascent : (st.ascent > 0.3 && st.ascent < 1.5 ? st.ascent : 0.9);
+      const run = Object.assign({ text: it.str, size }, fontOf(fo, st));
+      if (cur && Math.abs(base - cur.base) < size * 0.35 && x > cur.right - size * 0.6 && x - cur.right < size * 1.5) {
+        const last = cur.runs[cur.runs.length - 1];
+        if (x - cur.right > size * 0.18 && !/\s$/.test(last.text) && !/^\s/.test(run.text)) run.text = ' ' + run.text;
+        if (last.family === run.family && last.bold === run.bold && last.italic === run.italic && Math.abs(last.size - run.size) < 0.3) last.text += run.text;
+        else cur.runs.push(run);
+        cur.right = Math.max(cur.right, x + w); cur.size = Math.max(cur.size, size); cur.asc = Math.max(cur.asc, asc);
+      } else if (it.str.trim()) {
+        if (cur) lines.push(cur);
+        cur = { x, base, right: x + w, size, asc, runs: [run] };
+      }
+      if (it.hasEOL && cur) { lines.push(cur); cur = null; }
+    }
+    if (cur) lines.push(cur);
+    const bgPage = await bgDoc.getPage(n);
+    const bvp = bgPage.getViewport({ scale: Math.min(3, 2400 / vp.width) });
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bvp.width); cv.height = Math.round(bvp.height);
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+    await bgPage.render({ canvasContext: cx, viewport: bvp }).promise;
+    const px = cx.getImageData(0, 0, cv.width, cv.height).data;
+    let ink = false;
+    for (let i = 0; i < px.length; i += 28) if (px[i] < 245 || px[i + 1] < 245 || px[i + 2] < 245) { ink = true; break; }
+    const bg = ink ? new Uint8Array(await (await new Promise((r) => cv.toBlob(r, 'image/png'))).arrayBuffer()) : null;
+    pages.push({ w: vp.width, h: vp.height, lines, bg });
+    page.cleanup(); bgPage.cleanup();
+  }
+  doc.destroy(); bgDoc.destroy();
+  return pages;
+}
+async function toPptx(pages) {
+  const P = useLib('lib-pptx', 'PptxGenJS');
+  const pres = new P();
+  const W = pages[0].w / 72, H = pages[0].h / 72;
+  pres.defineLayout({ name: 'INKSAVER', width: W, height: H });
+  pres.layout = 'INKSAVER';
+  for (const pg of pages) {
+    const s = pres.addSlide();
+    const k = Math.min(W / (pg.w / 72), H / (pg.h / 72)); // other page sizes scale to fit the first
+    if (pg.bg) s.addImage({ data: 'data:image/png;base64,' + b64big(pg.bg), x: 0, y: 0, w: pg.w / 72 * k, h: pg.h / 72 * k });
+    for (const l of pg.lines) {
+      s.addText(l.runs.map((r) => ({ text: r.text, options: { fontFace: r.family, bold: r.bold, italic: r.italic, fontSize: Math.max(1, Math.round(r.size * k * 10) / 10), color: '000000' } })), {
+        x: l.x / 72 * k, y: Math.max(0, l.base - l.asc * l.size) / 72 * k, w: (l.right - l.x + l.size * 0.8) / 72 * k, h: l.size * 1.3 / 72 * k,
+        margin: 0, valign: 'top', wrap: false, fit: 'none', paraSpaceBefore: 0, paraSpaceAfter: 0,
+      });
+    }
+  }
+  return pres.write({ outputType: 'blob' });
+}
+async function toDocx(pages) {
+  const D = useLib('lib-docx', 'docx');
+  const tw = (pt) => Math.round(pt * 20);
+  const sections = pages.map((pg) => {
+    const kids = [];
+    if (pg.bg) kids.push(new D.Paragraph({ children: [new D.ImageRun({ type: 'png', data: pg.bg, transformation: { width: Math.round(pg.w * 96 / 72), height: Math.round(pg.h * 96 / 72) },
+      floating: { horizontalPosition: { relative: D.HorizontalPositionRelativeFrom.PAGE, offset: 0 }, verticalPosition: { relative: D.VerticalPositionRelativeFrom.PAGE, offset: 0 }, behindDocument: true, allowOverlap: true, wrap: { type: D.TextWrappingType.NONE } } })] }));
+    for (const l of pg.lines) {
+      kids.push(new D.Paragraph({
+        frame: { type: 'absolute', position: { x: tw(l.x), y: tw(Math.max(0, l.base - l.asc * l.size)) }, width: tw(Math.max(l.right - l.x + l.size * 0.8, pg.w - l.x - 2)), height: tw(l.size * 1.3), anchor: { horizontal: D.FrameAnchorType.PAGE, vertical: D.FrameAnchorType.PAGE }, rule: D.HeightRule.ATLEAST, wrap: D.FrameWrap.THROUGH },
+        spacing: { before: 0, after: 0 },
+        children: l.runs.map((r) => new D.TextRun({ text: r.text, font: r.family, size: Math.max(2, Math.round(r.size * 2)), bold: r.bold, italics: r.italic, color: '000000' })),
+      }));
+    }
+    if (!kids.length) kids.push(new D.Paragraph({}));
+    return { properties: { page: { size: { width: tw(pg.w), height: tw(pg.h) }, margin: { top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0, gutter: 0 } } }, children: kids };
+  });
+  return D.Packer.toBlob(new D.Document({ sections }));
+}
+
+// ---------- Word and PowerPoint files: cleaned directly, saved in the same format ----------
+const NS = {
+  w: 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', a: 'http://schemas.openxmlformats.org/drawingml/2006/main',
+  p: 'http://schemas.openxmlformats.org/presentationml/2006/main', pic: 'http://schemas.openxmlformats.org/drawingml/2006/picture',
+  v: 'urn:schemas-microsoft-com:vml', w14: 'http://schemas.microsoft.com/office/word/2010/wordml',
+  wps: 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape', dsp: 'http://schemas.microsoft.com/office/drawing/2008/diagram',
+};
+const allOf = (doc, ns, name) => Array.from(doc.getElementsByTagNameNS(ns, name));
+const kidsOf = (node, ns, names) => Array.from(node.children).filter((c) => c.namespaceURI === ns && names.includes(c.localName));
+const FILLS = ['noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill'];
+const aEl = (doc, name) => doc.createElementNS(NS.a, 'a:' + name);
+function blackFill(doc) { const f = aEl(doc, 'solidFill'); const c = aEl(doc, 'srgbClr'); c.setAttribute('val', '000000'); f.append(c); return f; }
+// swap an element's fill for a new one, in the position the file format requires
+function setFill(parent, fill, after) {
+  kidsOf(parent, NS.a, FILLS).forEach((n) => n.remove());
+  let ref = null;
+  for (const c of parent.children) if (c.namespaceURI === NS.a && after.includes(c.localName)) ref = c;
+  parent.insertBefore(fill, ref ? ref.nextSibling : parent.firstChild);
+  return fill;
+}
+const hasFill = (node) => kidsOf(node, NS.a, FILLS.filter((f) => f !== 'noFill')).length > 0;
+const styleRef = (shape, name) => { const r = shape.getElementsByTagNameNS(NS.a, name)[0]; return !!r && r.getAttribute('idx') !== '0'; };
+const textIn = (node) => Array.from(node.getElementsByTagNameNS(NS.a, 't')).concat(Array.from(node.getElementsByTagNameNS(NS.w, 't'))).map((t) => t.textContent).join('').trim();
+// DrawingML text (slides, SmartArt, shapes): every run black
+function blackText(doc, st) {
+  for (const tag of ['rPr', 'defRPr', 'endParaRPr']) for (const r of allOf(doc, NS.a, tag)) {
+    kidsOf(r, NS.a, ['highlight']).forEach((n) => n.remove());
+    setFill(r, blackFill(doc), ['ln']);
+  }
+  for (const tag of ['r', 'fld']) for (const r of allOf(doc, NS.a, tag)) {
+    if (!kidsOf(r, NS.a, ['rPr']).length) { const rp = aEl(doc, 'rPr'); rp.append(blackFill(doc)); r.insertBefore(rp, r.firstChild); }
+    st.text++;
+  }
+}
+// shapes: coloured boxes behind text lose their fill; small icons and lines stay, in black
+function cleanShapes(doc, spPrs, area, minSide, st) {
+  for (const spPr of spPrs) {
+    const shape = spPr.parentElement;
+    if (!shape || shape.localName === 'pic') continue;
+    const xfrm = kidsOf(spPr, NS.a, ['xfrm'])[0];
+    const ext = xfrm && kidsOf(xfrm, NS.a, ['ext'])[0];
+    const cx = +(ext && ext.getAttribute('cx')) || 0, cy = +(ext && ext.getAttribute('cy')) || 0;
+    const geom = kidsOf(spPr, NS.a, ['prstGeom', 'custGeom'])[0];
+    const prst = geom ? (geom.localName === 'prstGeom' ? geom.getAttribute('prst') || '' : 'custom') : '';
+    const text = textIn(shape);
+    const isLine = shape.localName === 'cxnSp' || /line|connector/i.test(prst) || (cx && cy && Math.min(cx, cy) < minSide);
+    let removed = false;
+    if (hasFill(spPr) || (!kidsOf(spPr, NS.a, ['noFill']).length && styleRef(shape, 'fillRef'))) {
+      const keep = !text && (isLine || (cx * cy < 0.03 * area && !/^(rect|roundRect|snip|round[12]|flowChartProcess)/.test(prst)));
+      setFill(spPr, keep ? blackFill(doc) : aEl(doc, 'noFill'), ['xfrm', 'custGeom', 'prstGeom']);
+      if (!keep) { removed = true; st.fills++; }
+    }
+    // outlines of removed boxes, and of big empty panels, go with them; other outlines and lines print black
+    const dropLine = (removed || (!text && cx * cy > 0.2 * area)) && !isLine;
+    const ln = kidsOf(spPr, NS.a, ['ln'])[0];
+    if (ln) { if (!kidsOf(ln, NS.a, ['noFill']).length) setFill(ln, dropLine ? aEl(doc, 'noFill') : blackFill(doc), []); }
+    else if (styleRef(shape, 'lnRef')) {
+      const nl = aEl(doc, 'ln'); nl.append(dropLine ? aEl(doc, 'noFill') : blackFill(doc));
+      let ref = null; // the outline goes straight after position, shape and fill
+      for (const c of spPr.children) if (c.namespaceURI === NS.a && ['xfrm', 'custGeom', 'prstGeom'].concat(FILLS).includes(c.localName)) ref = c;
+      spPr.insertBefore(nl, ref ? ref.nextSibling : spPr.firstChild);
+    }
+  }
+}
+async function cleanOffice(bytes, kind, o) {
+  const Z = useLib('lib-zip', 'JSZip');
+  if (!Z) throw new Error('zip library missing');
+  const zip = await Z.loadAsync(bytes);
+  const st = { text: 0, pics: 0, fills: 0, bg: 0, slides: 0 };
+  const parser = new DOMParser(), ser = new XMLSerializer();
+  const names = Object.keys(zip.files);
+  const read = async (n) => parser.parseFromString(await zip.file(n).async('string'), 'application/xml');
+  const write = (n, doc) => zip.file(n, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + ser.serializeToString(doc).replace(/^<\?xml[^>]*\?>\s*/, ''));
+  if (kind === 'pptx') {
+    let area = 12192000 * 6858000, minSide = 12192000 * 0.004;
+    if (zip.file('ppt/presentation.xml')) {
+      const pres = await read('ppt/presentation.xml');
+      const sz = pres.getElementsByTagNameNS(NS.p, 'sldSz')[0];
+      if (sz) { area = (+sz.getAttribute('cx')) * (+sz.getAttribute('cy')); minSide = (+sz.getAttribute('cx')) * 0.004; }
+    }
+    for (const n of names) {
+      if (!/^ppt\/(slides\/slide|slideLayouts\/slideLayout|slideMasters\/slideMaster|diagrams\/drawing)\d*\.xml$/.test(n)) continue;
+      const doc = await read(n);
+      if (doc.getElementsByTagName('parsererror').length) continue;
+      if (/\/slides\//.test(n)) st.slides++;
+      if (o.removeBackgrounds) for (const bg of allOf(doc, NS.p, 'bg')) { bg.remove(); if (/\/slides\//.test(n)) st.bg++; }
+      if (o.removeImages) for (const pic of allOf(doc, NS.p, 'pic')) { pic.remove(); st.pics++; }
+      if (o.removeBackgrounds) {
+        cleanShapes(doc, allOf(doc, NS.p, 'spPr').concat(allOf(doc, NS.dsp, 'spPr')), area, minSide, st);
+        for (const g of allOf(doc, NS.p, 'grpSpPr')) if (hasFill(g)) { setFill(g, aEl(doc, 'noFill'), ['xfrm']); st.fills++; }
+        for (const tc of allOf(doc, NS.a, 'tcPr')) if (hasFill(tc)) { setFill(tc, aEl(doc, 'noFill'), ['lnL', 'lnR', 'lnT', 'lnB', 'lnTlToBr', 'lnBlToTr', 'cell3D']); st.fills++; }
+      }
+      blackText(doc, st);
+      write(n, doc);
+    }
+    if (o.removeBackgrounds && zip.file('ppt/tableStyles.xml')) {
+      const doc = await read('ppt/tableStyles.xml');
+      for (const f of allOf(doc, NS.a, 'fill')) { while (f.firstChild) f.firstChild.remove(); f.append(aEl(doc, 'noFill')); }
+      write('ppt/tableStyles.xml', doc);
+    }
+  } else {
+    for (const n of names) {
+      if (!/^word\/(document|header\d*|footer\d*|footnotes|endnotes|styles|numbering|comments|settings)\.xml$/.test(n)) continue;
+      const doc = await read(n);
+      if (doc.getElementsByTagName('parsererror').length) continue;
+      for (const c of allOf(doc, NS.w, 'color')) {
+        c.setAttributeNS(NS.w, 'w:val', '000000');
+        for (const at of ['themeColor', 'themeTint', 'themeShade']) c.removeAttributeNS(NS.w, at);
+        st.text++;
+      }
+      for (const tag of ['textFill', 'textOutline', 'glow', 'shadow', 'reflection']) allOf(doc, NS.w14, tag).forEach((e) => e.remove());
+      const inBody = !/(styles|numbering|settings)\.xml$/.test(n); // only count what's in the document itself
+      if (o.removeBackgrounds) {
+        for (const tag of ['highlight', 'shd']) for (const e of allOf(doc, NS.w, tag)) { e.remove(); if (inBody) st.fills++; }
+        for (const e of allOf(doc, NS.w, 'background').concat(allOf(doc, NS.w, 'displayBackgroundShape'))) { e.remove(); st.bg++; }
+        cleanShapes(doc, allOf(doc, NS.wps, 'spPr'), 7772400 * 10058400, 7772400 * 0.004, st);
+      }
+      if (o.removeImages) {
+        for (const d of allOf(doc, NS.w, 'drawing')) if (d.getElementsByTagNameNS(NS.pic, 'pic').length) { d.remove(); st.pics++; }
+        for (const p of allOf(doc, NS.w, 'pict')) if (p.getElementsByTagNameNS(NS.v, 'imagedata').length) { p.remove(); st.pics++; }
+      }
+      blackText(doc, { text: 0 }); // text inside Word shapes and text boxes drawn with DrawingML
+      write(n, doc);
+    }
+  }
+  const out = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+  return { bytes: out, stats: st };
+}
+
 async function save(job) {
   if (!job.out) return;
+  const fmt = job.fmtSel ? job.fmtSel.value : 'pdf';
+  const name = nameFor(job, fmt);
   job.msgEl.hidden = true;
-  if (!downloads && window.claude && window.claude.use) downloads = await window.claude.use('downloads').catch(() => null);
-  if (window.inkDesktop) {
+  // Mac app, Word/PowerPoint: ask where to save first (the Mac's own Save window), then make and write the file
+  let handle = null;
+  if (window.inkDesktop && fmt !== 'pdf') {
+    if (!window.showSaveFilePicker) { showMsg(job, 'This version of the Mac app can’t save ' + FMT[fmt].label + ' files. Use the online version for now.', true); return; }
+    try { handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: FMT[fmt].label, accept: { [FMT[fmt].mime]: ['.' + FMT[fmt].ext] } }] }); }
+    catch (e) { if (e && e.name === 'AbortError') return; showMsg(job, 'Couldn’t open the Save window. Try again.', true); return; }
+  }
+  let data = job.out;
+  if (fmt !== 'pdf' && job.kind === 'pdf') {
+    const label = FMT[fmt].label;
+    job.dlBtn.disabled = true;
     try {
-      const where = await window.inkDesktop.save(outName(job.name), job.out);
+      if (!useLib(fmt === 'docx' ? 'lib-docx' : 'lib-pptx', fmt === 'docx' ? 'docx' : 'PptxGenJS')) throw new Error('library missing');
+      const key = job.run + '|' + fmt;
+      if (!job.office || job.office.key !== key) {
+        showMsg(job, 'Making the ' + label + ' file…', false);
+        if (!job.model || job.model.run !== job.run) job.model = { run: job.run, pages: await officeModel(job, (i, n) => showMsg(job, 'Making the ' + label + ' file… page ' + i + ' of ' + n, false)) };
+        const blob = fmt === 'docx' ? await toDocx(job.model.pages) : await toPptx(job.model.pages);
+        job.office = { key, bytes: new Uint8Array(await blob.arrayBuffer()) };
+      }
+      data = job.office.bytes;
+    } catch (e) {
+      console.error(e);
+      showMsg(job, 'Couldn’t make a ' + label + ' file from this PDF. Saving as PDF still works.', true);
+      job.dlBtn.disabled = false;
+      return;
+    }
+    job.dlBtn.disabled = false;
+  }
+  const after = fmt === 'pdf' ? ' Open it and print as normal.' : ' Open it in ' + FMT[fmt].label + '.';
+  if (!downloads && window.claude && window.claude.use) downloads = await window.claude.use('downloads').catch(() => null);
+  if (window.inkDesktop && fmt === 'pdf') {
+    try {
+      const where = await window.inkDesktop.save(name, data);
       showMsg(job, 'Saved to your Downloads folder as “' + where.name + '”.', false);
       const show = el('button', 'linkbtn', 'Show in Finder'); show.type = 'button';
       show.addEventListener('click', () => window.inkDesktop.reveal(where.path));
@@ -736,14 +1056,23 @@ async function save(job) {
     } catch (e) { showMsg(job, 'Couldn’t save the file. Check there’s space in your Downloads folder.', true); }
     return;
   }
+  if (handle) {
+    try {
+      const w = await handle.createWritable();
+      await w.write(new Blob([data], { type: FMT[fmt].mime }));
+      await w.close();
+      showMsg(job, 'Saved “' + handle.name + '”.' + after, false);
+    } catch (e) { console.error(e); showMsg(job, 'Couldn’t save the file there. Try another folder.', true); }
+    return;
+  }
   if (!downloads && !window.claude) {
-    // standalone copy opened from the computer: an ordinary browser download
-    const url = URL.createObjectURL(new Blob([job.out], { type: 'application/pdf' }));
+    // the offline copy opened in a browser: an ordinary download
+    const url = URL.createObjectURL(new Blob([data], { type: FMT[fmt].mime }));
     const a = document.createElement('a');
-    a.href = url; a.download = outName(job.name);
+    a.href = url; a.download = name;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    showMsg(job, 'Saved “' + outName(job.name) + '” to your Downloads folder. Open it and print as normal.', false);
+    showMsg(job, 'Saved “' + name + '” to your Downloads folder.' + after, false);
     return;
   }
   if (!downloads) {
@@ -751,8 +1080,8 @@ async function save(job) {
     return;
   }
   try {
-    await downloads.save({ filename: outName(job.name), data: new Blob([job.out], { type: 'application/pdf' }) });
-    showMsg(job, 'Saved “' + outName(job.name) + '”. Open it and print as normal.', false);
+    await downloads.save({ filename: name, data: new Blob([data], { type: FMT[fmt].mime }) });
+    showMsg(job, 'Saved “' + name + '”.' + after, false);
   } catch (e) {
     const c = e && e.code;
     if (c === 'declined') return;
