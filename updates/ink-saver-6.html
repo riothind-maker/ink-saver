@@ -187,6 +187,10 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
       <label><input type="radio" name="nup" value="1" checked><span>1</span></label><label><input type="radio" name="nup" value="2"><span>2</span></label><label><input type="radio" name="nup" value="4"><span>4</span></label>
     </div>
   </div>
+  <div>
+    <label class="opt"><input type="checkbox" id="optBig"><span>Larger print<small>Trims the empty margins and enlarges each page to fill the A4 sheet, so scripts are easier to read in the booth (PDFs).</small></span></label>
+    <label class="opt"><input type="checkbox" id="optNotes"><span>Notes column<small>Adds a lined column beside each page for take numbers, timings and notes (PDFs).</small></span></label>
+  </div>
 </fieldset>
 <details class="more">
   <summary>More settings</summary>
@@ -23620,36 +23624,119 @@ async function runJob(job) {
   }
 }
 
-let NUP = 1;
+let NUP = 1, BIG = false, NOTES = false;
 const selectedPages = (job) => job.keep.map((k, i) => (k ? i : -1)).filter((i) => i >= 0);
-// the PDF that will actually print: chosen pages, laid out 1, 2 or 4 to an A4 sheet
+// where each page's printed content sits, as shares of the page (top-left origin, page unrotated); null for a blank page
+function contentBoxes(job) {
+  if (!(job.boxesP && job.boxesFor === job.out)) { job.boxesFor = job.out; job.boxesP = measureBoxes(job, job.out); }
+  return job.boxesP;
+}
+async function measureBoxes(job, bytes) {
+  if (!window.pdfjsLib) return null;
+  const own = job.docBFor !== bytes || !job.docB;
+  const doc = own ? await loadDoc(bytes.slice()) : job.docB;
+  const boxes = [];
+  try {
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const v1 = page.getViewport({ scale: 1, rotation: 0 });
+      const vp = page.getViewport({ scale: 700 / Math.max(v1.width, v1.height), rotation: 0 });
+      const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+      const cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+      await page.render({ canvasContext: cx, viewport: vp }).promise;
+      const W = cv.width, H = cv.height, px = cx.getImageData(0, 0, W, H).data;
+      let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        if (px[i] < 245 || px[i + 1] < 245 || px[i + 2] < 245) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      // keep 10pt of white round the content
+      const px10 = 10 / v1.width, py10 = 10 / v1.height;
+      boxes.push(x1 < 0 ? null : { x0: x0 / W - px10, y0: y0 / H - py10, x1: (x1 + 1) / W + px10, y1: (y1 + 1) / H + py10 });
+      page.cleanup();
+    }
+  } finally { if (own) doc.destroy().catch(() => {}); }
+  return boxes;
+}
+// one crop for the whole script, so text comes out the same size on every page
+async function cropFor(job, sel) {
+  const boxes = await contentBoxes(job).catch((e) => { console.error(e); job.boxesP = null; return null; });
+  if (!boxes) return null;
+  let u = null;
+  for (const i of sel) { const b = boxes[i]; if (!b) continue; u = u ? { x0: Math.min(u.x0, b.x0), y0: Math.min(u.y0, b.y0), x1: Math.max(u.x1, b.x1), y1: Math.max(u.y1, b.y1) } : { ...b }; }
+  if (!u) return null;
+  u = { x0: Math.max(0, u.x0), y0: Math.max(0, u.y0), x1: Math.min(1, u.x1), y1: Math.min(1, u.y1) };
+  return (u.x1 - u.x0) * (u.y1 - u.y0) > 0.97 ? null : u;
+}
+// draw an embedded page into the box x,y,w,h as it looks on screen, turning it if the page is rotated
+function placePage(sheet, e, rot, x, y, w, h) {
+  const deg = PDFLib.degrees;
+  if (rot === 90) sheet.drawPage(e, { x, y: y + h, width: h, height: w, rotate: deg(-90) });
+  else if (rot === 180) sheet.drawPage(e, { x: x + w, y: y + h, width: w, height: h, rotate: deg(180) });
+  else if (rot === 270) sheet.drawPage(e, { x: x + w, y, width: h, height: w, rotate: deg(90) });
+  else sheet.drawPage(e, { x, y, width: w, height: h });
+}
+// a lined column for take numbers, timings and notes, in black only
+function notesBox(sheet, font, x, y, w, h) {
+  const k = PDFLib.rgb(0, 0, 0);
+  sheet.drawRectangle({ x, y, width: w, height: h, borderColor: k, borderWidth: 0.5 });
+  const fs = Math.max(6.5, Math.min(9, w / 14));
+  sheet.drawText('Notes', { x: x + 6, y: y + h - 6 - fs, size: fs, font, color: k });
+  const step = 20, top = y + h - 10 - fs - step * 0.6;
+  for (let ly = top; ly > y + 8; ly -= step) sheet.drawLine({ start: { x: x + 6, y: ly }, end: { x: x + w - 6, y: ly }, thickness: 0.4, color: k, dashArray: [0.8, 2.6] });
+}
+// the PDF that will actually print: chosen pages, laid out 1, 2 or 4 to an A4 sheet,
+// optionally with the empty margins trimmed (larger print) and a notes column beside each page
 async function buildFinal(job) {
   const sel = selectedPages(job);
-  const key = job.run + '|' + NUP + '|' + sel.join(',');
+  const key = [job.run, NUP, BIG ? 1 : 0, NOTES ? 1 : 0, sel.join(',')].join('|');
   if (job.final && job.finalKey === key) return job.final;
   if (!sel.length) { job.final = null; job.finalKey = key; return null; }
   const src = await PDFLib.PDFDocument.load(job.out);
   const out = await PDFLib.PDFDocument.create();
-  if (NUP === 1) {
+  if (NUP === 1 && !BIG && !NOTES) {
     if (sel.length === src.getPageCount()) { job.final = job.out; job.finalKey = key; return job.final; }
     (await out.copyPages(src, sel)).forEach((p) => out.addPage(p));
   } else {
-    const emb = await out.embedPages(sel.map((i) => src.getPage(i)));
-    const wide = emb[0].width >= emb[0].height;
+    const crop = BIG ? await cropFor(job, sel) : null;
+    const pages = sel.map((i) => src.getPage(i));
+    const rots = pages.map((p) => (((p.getRotation().angle || 0) % 360) + 360) % 360);
+    const boxes = pages.map((p) => {
+      const c = p.getCropBox(), top = c.y + c.height;
+      return crop ? { left: c.x + crop.x0 * c.width, right: c.x + crop.x1 * c.width, top: top - crop.y0 * c.height, bottom: top - crop.y1 * c.height }
+        : { left: c.x, bottom: c.y, right: c.x + c.width, top };
+    });
+    const emb = await out.embedPages(pages, boxes);
+    const vis = emb.map((e, k) => (rots[k] % 180 ? { w: e.height, h: e.width } : { w: e.width, h: e.height }));
     const A4w = 595.28, A4h = 841.89;
-    const portrait = NUP === 2 ? wide : !wide;
-    const W = portrait ? A4w : A4h, H = portrait ? A4h : A4w;
-    const cols = NUP === 4 ? 2 : (wide ? 1 : 2), rows = NUP === 4 ? 2 : (wide ? 2 : 1);
-    const margin = 28, gap = 18;
-    const cw = (W - 2 * margin - (cols - 1) * gap) / cols, ch = (H - 2 * margin - (rows - 1) * gap) / rows;
+    const margin = BIG ? 14 : 28, gap = 18, NG = 10, NF = 0.36;   // NF: notes column width, as a share of the page's width
+    const fit = (cw, ch, v) => Math.min((NOTES ? (cw - NG) / (1 + NF) : cw) / v.w, ch / v.h);
+    // pick the sheet direction and grid that print the pages largest
+    const grids = NUP === 1 ? [[1, 1]] : NUP === 2 ? [[1, 2], [2, 1]] : [[2, 2], [1, 4], [4, 1]];
+    const layoutFor = (v) => {
+      let L = null;
+      for (const [cols, rows] of grids) for (const portrait of [true, false]) {
+        const W = portrait ? A4w : A4h, H = portrait ? A4h : A4w;
+        const cw = (W - 2 * margin - (cols - 1) * gap) / cols, ch = (H - 2 * margin - (rows - 1) * gap) / rows;
+        const sc = fit(cw, ch, v);
+        if (!L || sc > L.sc * 1.0001) L = { sc, W, H, cols, rows, cw, ch };
+      }
+      return L;
+    };
+    const L0 = layoutFor(vis[0]);
+    const font = NOTES ? await out.embedFont(PDFLib.StandardFonts.Helvetica) : null;
     for (let i = 0; i < emb.length; i += NUP) {
-      const sheet = out.addPage([W, H]);
+      const L = NUP === 1 ? layoutFor(vis[i]) : L0;   // one page per sheet: each sheet turns to suit its own page
+      const sheet = out.addPage([L.W, L.H]);
       for (let k = 0; k < NUP && i + k < emb.length; k++) {
-        const e = emb[i + k], sc = Math.min(cw / e.width, ch / e.height);
-        const w = e.width * sc, h = e.height * sc, c = k % cols, r = Math.floor(k / cols);
-        const x = margin + c * (cw + gap) + (cw - w) / 2, y = H - margin - (r + 1) * ch - r * gap + (ch - h) / 2;
-        sheet.drawPage(e, { x, y, width: w, height: h });
-        sheet.drawRectangle({ x, y, width: w, height: h, borderColor: PDFLib.grayscale(0.6), borderWidth: 0.5 });
+        const v = vis[i + k], sc = fit(L.cw, L.ch, v);
+        const w = v.w * sc, h = v.h * sc, nw = NOTES ? NF * w : 0, uw = w + (NOTES ? NG + nw : 0);
+        const c = k % L.cols, r = Math.floor(k / L.cols);
+        const x = margin + c * (L.cw + gap) + (L.cw - uw) / 2, y = L.H - margin - (r + 1) * L.ch - r * gap + (L.ch - h) / 2;
+        placePage(sheet, emb[i + k], rots[i + k], x, y, w, h);
+        if (NUP > 1) sheet.drawRectangle({ x, y, width: w, height: h, borderColor: PDFLib.grayscale(0.6), borderWidth: 0.5 });
+        if (NOTES) notesBox(sheet, font, x + w + NG, y, nw, h);
       }
     }
   }
@@ -23665,7 +23752,9 @@ async function refreshFinal(job) {
   job.dlBtn.disabled = !sel.length;
   if (job.prBtn) job.prBtn.disabled = !sel.length;
   if (!sel.length) { await draw(job); return; }
+  const seq = job.fseq = (job.fseq || 0) + 1;
   const bytes = await buildFinal(job);
+  if (seq !== job.fseq) return;   // a newer layout was asked for while this one was being made
   if (job.docFKey !== job.finalKey) {
     const old = job.docF;
     job.docF = bytes === job.out ? job.docB : await loadDoc(bytes.slice());
@@ -23718,6 +23807,7 @@ async function openDocs(job) {
     if (!job.docA) job.docA = await loadDoc(job.orig.slice());
     const old = job.docB;
     job.docB = await loadDoc(job.out.slice());
+    job.docBFor = job.out;
     if (old) old.destroy().catch(() => {});
     if (job.docF && job.docF !== job.docB) job.docF.destroy().catch(() => {});
     job.docF = null; job.docFKey = null; job.final = null;
@@ -24205,6 +24295,15 @@ for (const r of document.querySelectorAll('input[name=nup]')) {
   });
 }
 
+// larger print and notes column: like pages per sheet, only the layout changes
+try { const v = JSON.parse(localStorage.getItem('inksaver-layout') || '{}'); BIG = !!v.big; NOTES = !!v.notes; } catch (e) {}
+$('optBig').checked = BIG; $('optNotes').checked = NOTES;
+for (const id of ['optBig', 'optNotes']) $(id).addEventListener('change', () => {
+  BIG = $('optBig').checked; NOTES = $('optNotes').checked;
+  try { localStorage.setItem('inksaver-layout', JSON.stringify({ big: BIG, notes: NOTES })); } catch (e) {}
+  jobs.forEach((j) => { if (j.keep && j.out) refreshFinal(j).catch((e) => console.error(e)); });
+});
+
 // re-run every loaded file when a setting changes; remember settings
 const ids = ['optImg', 'optGfx', 'optBg', 'optHidden'];
 try { const saved = JSON.parse(localStorage.getItem('inksaver-opts') || '{}'); ids.forEach((id) => { if (id in saved) $(id).checked = !!saved[id]; }); } catch (e) {}
@@ -24221,7 +24320,7 @@ const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => jo
 ro.observe(jobsEl);
 
 // version + self-update (Mac app)
-const APP_VERSION = 5;
+const APP_VERSION = 6;
 {
   const ver = $('ver');
   ver.append(el('span', null, 'Ink Saver version ' + APP_VERSION));

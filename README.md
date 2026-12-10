@@ -6,6 +6,8 @@ Ink Saver gets PDFs, Word documents and PowerPoint decks ready for cheap printin
 
 PDFs can be saved as PDF, Word or PowerPoint. Word and PowerPoint files are saved back in their own format.
 
+For printing PDFs you can fit 2 or 4 pages on each A4 sheet, leave out pages you don't need, tick **Larger print** to trim the empty margins and enlarge the page to fill the sheet, and tick **Notes column** to add a lined column beside each page for take numbers, timings and notes.
+
 You need a personal access key to use it. Keys change every two weeks: ask Rio for yours.
 
 ## Download for Mac
