@@ -220,14 +220,14 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
     <label class="opt sub"><input type="checkbox" id="optGfx" checked><span>Keep lettering and logos that are pictures, in black<small>For titles or logos saved as images, so they don’t disappear.</small></span></label>
   </div>
   <label class="opt"><input type="checkbox" id="optBg" checked><span>Remove coloured backgrounds and boxes<small>Thin lines, table borders and vector logos stay, in black.</small></span></label>
-  <div class="opt nup"><span>Pages per sheet of paper<small>Fit 2 or 4 slides on each A4 sheet to save paper (PDFs).</small></span>
+  <div class="opt nup"><span>Pages per sheet of paper<small>Fit 2 or 4 slides on each A4 sheet to save paper (when saving or printing as PDF).</small></span>
     <div class="seg" role="radiogroup" aria-label="Pages per sheet of paper">
       <label><input type="radio" name="nup" value="1" checked><span>1</span></label><label><input type="radio" name="nup" value="2"><span>2</span></label><label><input type="radio" name="nup" value="4"><span>4</span></label>
     </div>
   </div>
   <div>
-    <label class="opt"><input type="checkbox" id="optBig"><span>Larger print<small>Trims the empty margins and enlarges each page to fill the A4 sheet, so scripts are easier to read in the booth (PDFs).</small></span></label>
-    <label class="opt"><input type="checkbox" id="optNotes"><span>Notes column<small>Adds a lined column beside each page for take numbers, timings and notes (PDFs).</small></span></label>
+    <label class="opt"><input type="checkbox" id="optBig"><span>Larger print<small>Trims the empty margins and enlarges each page to fill the A4 sheet, so scripts are easier to read in the booth (when saving or printing as PDF).</small></span></label>
+    <label class="opt"><input type="checkbox" id="optNotes"><span>Notes column<small>Adds a lined column beside each page for take numbers, timings and notes (when saving or printing as PDF).</small></span></label>
   </div>
 </fieldset>
 <details class="more">
@@ -23716,9 +23716,10 @@ const actTx = (mode, fn) => txs('activity', mode, fn);
 const rid = () => toHex(crypto.getRandomValues(new Uint8Array(12)));
 function layoutOf(job, fmt) {
   const o = { as: FMT[fmt].label };
-  if (job.kind === 'pdf' && job.keep) {
-    const sel = selectedPages(job);
-    o.printed = sel.length; o.of = job.keep.length;
+  const pj = job.kind === 'pdf' ? job : fmt === 'pdf' ? job.pdfJob : null;
+  if (pj && pj.keep) {
+    const sel = selectedPages(pj);
+    o.printed = sel.length; o.of = pj.keep.length;
     if (fmt === 'pdf') { o.perSheet = NUP; o.sheets = Math.ceil(sel.length / NUP); if (BIG) o.larger = true; if (NOTES) o.notes = true; }
   }
   return o;
@@ -23931,20 +23932,23 @@ function buildCard(job) {
   job.fmtSel = el('select', 'fmt');
   for (const [v, t] of [['pdf', 'PDF'], ['docx', 'Word'], ['pptx', 'PowerPoint']]) { const o = el('option', null, t); o.value = v; job.fmtSel.append(o); }
   try { const f = localStorage.getItem('inksaver-fmt'); if (f && FMT[f]) job.fmtSel.value = f; } catch (e) {}
-  job.fmtSel.addEventListener('change', () => { try { localStorage.setItem('inksaver-fmt', job.fmtSel.value); } catch (e) {} });
-  if (job.kind !== 'pdf') { job.fmtSel.textContent = ''; const o = el('option', null, FMT[job.kind].label); o.value = job.kind; job.fmtSel.append(o); job.fmtSel.disabled = true; }
+  job.fmtSel.addEventListener('change', () => { if (job.kind === 'pdf') { try { localStorage.setItem('inksaver-fmt', job.fmtSel.value); } catch (e) {} } });
+  if (job.kind !== 'pdf') {
+    job.fmtSel.textContent = '';
+    for (const v of [job.kind, 'pdf']) { const o = el('option', null, FMT[v].label); o.value = v; job.fmtSel.append(o); }
+  }
   const fmtLab = el('label', 'fmtlab'); fmtLab.append('Save as', job.fmtSel);
   job.dlBtn = el('button', 'dl', window.inkDesktop ? 'Save' : 'Download');
   job.dlBtn.type = 'button';
   job.dlBtn.disabled = true;
   job.dlBtn.addEventListener('click', () => save(job));
   const btns = el('div', 'jbtns');
-  if (window.inkDesktop && job.kind === 'pdf') {
+  if (window.inkDesktop) {
     job.prBtn = el('button', 'dl ghostdl', 'Open to print');
     job.prBtn.type = 'button';
     job.prBtn.disabled = true;
     job.prBtn.addEventListener('click', async () => {
-      try { const f = await buildFinal(job); if (!f) return; await window.inkDesktop.openForPrint(outName(job.name), f); showMsg(job, 'Opened in Preview. Press ⌘P there to print.', false); logEvent('print', job, layoutOf(job, 'pdf')); }
+      try { job.prBtn.disabled = true; const f = await finalPdf(job, (i, n) => showMsg(job, 'Making the PDF… page ' + i + ' of ' + n, false)).finally(() => { job.prBtn.disabled = false; }); if (!f) return; await window.inkDesktop.openForPrint(outName(job.name), f); showMsg(job, 'Opened in Preview. Press ⌘P there to print.', false); logEvent('print', job, layoutOf(job, 'pdf')); }
       catch (e) { showMsg(job, 'Couldn’t open the file for printing. Use Save PDF instead.', true); }
     });
     btns.append(job.prBtn);
@@ -24017,7 +24021,8 @@ async function runJob(job) {
       logOnce(job, bits.join(' · '));
       fill.style.width = '100%';
       job.dlBtn.disabled = false;
-      officePreview(job, run);
+      if (job.prBtn) job.prBtn.disabled = false;
+      job.afterReady = officePreview(job, run);
     } catch (e) {
       if (run !== job.run) return;
       console.error(e);
@@ -24325,6 +24330,7 @@ async function renderOffice(view, bytes, kind) {
   if (kind === 'pptx') {
     const sz = await slideSize(bytes.slice());
     const W = 960, H = Math.round((W * sz.cy) / sz.cx);
+    view.ptPerPx = sz.cx / 12700 / W;
     const slides = await L.pptxToHtml(bytes.slice().buffer, { width: W, height: H, scaleToFit: true, letterbox: false });
     if (seq !== view.seq) return null;
     doc = await frameDoc(f, '<!doctype html><meta charset="utf-8"><style>' + PREV_CSS + '.pg{position:relative;width:' + W + 'px;height:' + H + 'px;overflow:hidden;background:#fff}</style><body>' + slides.map((x) => '<div class="pg" hidden>' + x + '</div>').join('') + '</body>');
@@ -24366,6 +24372,7 @@ async function officePreview(job, run) {
     job.pages = Math.max(job.before.pages ? job.before.pages.length : 0, n);
     job.page = Math.min(Math.max(1, job.page || 1), job.pages || 1);
     drawOffice(job);
+    return true;
   } catch (e) {
     console.error(e);
     if (run !== job.run) return;
@@ -24373,7 +24380,91 @@ async function officePreview(job, run) {
     job.proofEl.hidden = true; job.pagerEl.hidden = true;
     job.noteEl.textContent = 'There’s no preview for this ' + FMT[job.kind].label + ' file: save it and open it in ' + FMT[job.kind].label + ' to check it.';
     job.noteEl.className = 'msg';
+    return false;
   }
+}
+// ---------- Word and PowerPoint to PDF: each cleaned page from the After preview, drawn in greyscale ----------
+const PDF_DPI = 200;
+function svgImage(svg) {
+  return new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => rej(new Error('page image failed')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+}
+// part of a page (from y0, hh tall, in CSS pixels) as grey pixels at scale s
+async function rasterRegion(xml, w, fullH, y0, hh, s) {
+  const W = Math.max(1, Math.round(w * s)), H = Math.max(1, Math.round(hh * s));
+  const img = await svgImage('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 ' + y0 + ' ' + w + ' ' + hh + '" preserveAspectRatio="none"><foreignObject x="0" y="0" width="' + w + '" height="' + fullH + '">' + xml + '</foreignObject></svg>');
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H); cx.drawImage(img, 0, 0, W, H);
+  const d = cx.getImageData(0, 0, W, H).data, g = new Uint8Array(W * H);
+  for (let i = 0, j = 0; j < g.length; i += 4, j++) { const v = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000; g[j] = v > 248 ? 255 : v; }
+  return { W, H, g };
+}
+// the lowest fully blank row at or below minRow, to cut a long page between lines
+function blankRow(g, W, H, minRow) {
+  for (let y = H - 1; y >= minRow; y--) {
+    let blank = true;
+    for (let x = y * W, e = x + W; x < e; x++) if (g[x] < 245) { blank = false; break; }
+    if (blank) return y;
+  }
+  return 0;
+}
+function addGrey(out, r, rows, wPt, hPt, pageH, topPt) {
+  const page = out.addPage([wPt, pageH]);
+  const ref = out.context.register(out.context.flateStream(r.g.subarray(0, rows * r.W), { Type: 'XObject', Subtype: 'Image', Width: r.W, Height: rows, ColorSpace: 'DeviceGray', BitsPerComponent: 8 }));
+  const name = page.node.newXObject('Im', ref);
+  page.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(wPt, 0, 0, hPt, 0, pageH - topPt - hPt), PDFLib.drawObject(name), PDFLib.popGraphicsState());
+}
+async function officeToPdf(job, onStep) {
+  const run = job.run;
+  if (!job.afterReady || !(await job.afterReady) || run !== job.run) throw new Error('no preview');
+  const view = job.after, f = view.frame, doc = f.contentDocument, win = f.contentWindow;
+  const css = [...doc.querySelectorAll('style')].map((x) => x.textContent).join('\n');
+  const k = view.ptPerPx || 0.75, s = (PDF_DPI / 72) * k;
+  const out = await PDFLib.PDFDocument.create();
+  for (let i = 0; i < view.pages.length; i++) {
+    if (onStep) onStep(i + 1, view.pages.length);
+    const p = view.pages[i];
+    const was = p.hidden; p.hidden = false;
+    const w = p.offsetWidth, h = p.offsetHeight, cs = win.getComputedStyle(p);
+    const nomH = Math.max(1, parseFloat(cs.minHeight) || h), padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+    p.hidden = was;
+    const wrap = doc.createElement('div');
+    wrap.style.cssText = 'width:' + w + 'px;height:' + h + 'px;background:#fff;position:relative;overflow:hidden';
+    const st = doc.createElement('style'); st.textContent = css;
+    const clone = p.cloneNode(true); clone.hidden = false;
+    wrap.append(st, clone);
+    const xml = new XMLSerializer().serializeToString(wrap);
+    const wPt = w * k;
+    if (job.kind === 'pptx' || h <= nomH * 1.02) {
+      const r = await rasterRegion(xml, w, h, 0, h, s);
+      addGrey(out, r, r.H, wPt, h * k, Math.max(h, nomH) * k, 0);
+    } else {
+      // a Word page longer than a sheet (no page breaks saved in the file): split it between lines
+      let y = 0, first = true;
+      while (y < h - 1) {
+        const top = first ? 0 : padT, room = nomH - top - padB;
+        if (h - y <= nomH - top) { const r = await rasterRegion(xml, w, h, y, h - y, s); addGrey(out, r, r.H, wPt, (h - y) * k, nomH * k, top * k); break; }
+        const r = await rasterRegion(xml, w, h, y, room, s);
+        const rows = blankRow(r.g, r.W, r.H, Math.floor(r.H * 0.7)) || r.H;
+        addGrey(out, r, rows, wPt, (rows / s) * k, nomH * k, top * k);
+        y += rows / s; first = false;
+      }
+    }
+    if (run !== job.run) throw new Error('changed');
+  }
+  return out.save();
+}
+// the PDF that will print for any file: PDFs as they are, Word and PowerPoint through the preview
+async function finalPdf(job, onStep) {
+  if (job.kind === 'pdf') return buildFinal(job);
+  const run = job.run;
+  if (!job.pdfJob || job.pdfJob.run !== run) {
+    const bytes = await officeToPdf(job, onStep);
+    if (run !== job.run) throw new Error('changed');
+    const n = (await PDFLib.PDFDocument.load(bytes)).getPageCount();
+    job.pdfJob = { name: job.name, kind: 'pdf', out: bytes, run, keep: new Array(n).fill(true) };
+  }
+  return buildFinal(job.pdfJob);
 }
 
 function turn(job, d) {
@@ -24745,6 +24836,13 @@ async function save(job) {
     data = await buildFinal(job);
     if (!data) { showMsg(job, 'Tick at least one page to save.', true); return; }
   }
+  if (fmt === 'pdf' && job.kind !== 'pdf') {
+    job.dlBtn.disabled = true;
+    try { data = await finalPdf(job, (i, n) => showMsg(job, 'Making the PDF… page ' + i + ' of ' + n, false)); }
+    catch (e) { console.error(e); showMsg(job, 'Couldn’t make a PDF from this file. Saving as ' + FMT[job.kind].label + ' still works.', true); job.dlBtn.disabled = false; return; }
+    job.dlBtn.disabled = false;
+    job.msgEl.hidden = true;
+  }
   if (fmt !== 'pdf' && job.kind === 'pdf') {
     const label = FMT[fmt].label;
     job.dlBtn.disabled = true;
@@ -24867,7 +24965,7 @@ const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => jo
 ro.observe(jobsEl);
 
 // version + self-update (Mac app)
-const APP_VERSION = 8;
+const APP_VERSION = 9;
 {
   const ver = $('ver');
   ver.append(el('span', null, 'Ink Saver version ' + APP_VERSION));

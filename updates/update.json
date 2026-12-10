@@ -1,8 +1,8 @@
 {
- "version": 8,
- "file": "ink-saver-8.html",
- "sha256": "b5741884a514e7da79e741ec529d9656bc3d97ffe5878c3604969762d183cbb4",
+ "version": 9,
+ "file": "ink-saver-9.html",
+ "sha256": "7d104390ae84bc184469ea502bfaefc70bfe59899f533f2a3bc6991484f3dbd2",
  "minShell": 2,
- "notes": "Before and After previews for Word and PowerPoint files, and table borders and lines in Word and PowerPoint now print black.",
- "sig": "sqFIeDro4hSJkNmZwbqAeahyCQ9PdCo6ESTvvpgGogOcMLATJavVlgLKHLJRdJvsZ0ONuCYg9BSw2vgCbTaiDQ=="
+ "notes": "Word and PowerPoint files can now be saved or opened to print as PDF, with pages per sheet, larger print and the notes column.",
+ "sig": "S2XNlJoXf4AiR3EKJ/50f3HTEwy4uXu//J3pl0Hg5Oenh8kQuhUHK930RVvUY6ogvkVfGilC74DVk4vg8nxEDg=="
 }

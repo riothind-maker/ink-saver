@@ -50,3 +50,4 @@ Keys change every 14 days from Monday 7 December 2026 (UTC), 78 fortnights ahead
 
 - Drawn by docx-preview (Word) and @jvmr/pptx-to-html (PowerPoint), bundled together with esbuild from `src/tools/officeprev-entry.js` (with `jszip` pointed at `src/tools/jszip-shim.js`, so they use the app's own JSZip) into `officeprev.min.js`, which `build.py` inlines as `lib-prev`.
 - Each preview is drawn inside a sandboxed frame (`sandbox="allow-same-origin"`, no scripts, no clicks), so nothing in a file can run.
+- Saving a Word or PowerPoint file as PDF (or "Open to print") draws each page of the After preview into a greyscale image at 200 dpi (via an SVG `foreignObject` loaded from a data: URL; a blob: URL would taint the canvas) and builds the PDF from those images, then runs it through the same pages-per-sheet / larger print / notes layout as PDFs. Word pages longer than a sheet (files with no saved page breaks) are split at a blank row between lines.
